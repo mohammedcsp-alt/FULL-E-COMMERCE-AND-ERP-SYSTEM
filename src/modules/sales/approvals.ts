@@ -6,6 +6,7 @@ import { writeAudit } from '@/lib/audit';
 import { PERMISSIONS } from '@/lib/rbac';
 import type { CurrentUser } from '@/lib/session';
 import { postCreditNoteInTx, rejectCreditNoteInTx } from './credit-notes';
+import { rejectPaymentReversalInTx, reversePaymentInTx } from './payments';
 
 /**
  * Maker–checker (V3.4 D-SAL-10). Server-side rules:
@@ -26,6 +27,10 @@ const EFFECTS: Record<ApprovalKind, Effect> = {
   CREDIT_NOTE_POST: {
     apply: (tx, subjectId, actorId) => postCreditNoteInTx(tx, subjectId, actorId),
     reject: (tx, subjectId) => rejectCreditNoteInTx(tx, subjectId),
+  },
+  PAYMENT_REVERSAL: {
+    apply: (tx, subjectId, actorId) => reversePaymentInTx(tx, subjectId, actorId),
+    reject: (tx, subjectId) => rejectPaymentReversalInTx(tx, subjectId),
   },
 };
 

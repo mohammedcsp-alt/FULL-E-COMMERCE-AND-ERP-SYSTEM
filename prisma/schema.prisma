@@ -198,6 +198,8 @@ model User {
   deliveryNotesIssued DeliveryNote[]        @relation("deliveryNoteIssuer")
   salesReturnsRequested SalesReturn[]       @relation("salesReturnRequester")
   salesReturnsApproved  SalesReturn[]       @relation("salesReturnApprover")
+  paymentsRecorded      CustomerPayment[]  @relation("paymentRecorder")
+  paymentsFrom          CustomerPayment[]  @relation("paymentCustomer")
 
   @@index([userType, status])
   @@map("users")
@@ -808,6 +810,7 @@ model Order {
   quotation         Quotation?   @relation("quotationOrder")
   deliveryNotes     DeliveryNote[]
   salesReturns      SalesReturn[]
+  receipts          CustomerPayment[]
 
   @@index([customerId, submittedAt])
   @@index([status])
@@ -1296,6 +1299,7 @@ model SalesInvoice {
   order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   creditNotes CreditNote[]
   salesReturns SalesReturn[]
+  paymentAllocations PaymentAllocation[]
 
   @@unique([orderId, revision])
   @@map("sales_invoices")
@@ -1305,6 +1309,7 @@ model SalesInvoice {
 
 enum ApprovalKind {
   CREDIT_NOTE_POST
+  PAYMENT_REVERSAL
 }
 
 enum ApprovalStatus {
@@ -1479,6 +1484,64 @@ model SalesReturnLine {
 
   @@unique([returnId, skuId])
   @@map("sales_return_lines")
+}
+
+// ---------------------------------------------------------------- V3.4 sales: customer payments (SAL-09, D-SAL-07)
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+}
+
+enum CustomerPaymentStatus {
+  RECORDED
+  REVERSAL_PENDING
+  REVERSED
+}
+
+/**
+ * Money received directly from a customer (cash at the office or a bank transfer with its reference). Not a courier COD
+ * collection: those are recorded by accounting from courier reports. Allocations tie the payment to ISSUED invoices.
+ * Reversal is a maker–checker request; a reversed payment no longer counts against any invoice.
+ */
+model CustomerPayment {
+  id               String                @id @default(uuid()) @db.Uuid
+  paymentNumber    String                @unique @db.VarChar(40)
+  orderId          String                @db.Uuid
+  customerId       String                @db.Uuid
+  method           PaymentMethod
+  status           CustomerPaymentStatus @default(RECORDED)
+  currency         String                @default("IQD") @db.VarChar(3)
+  amount           Decimal               @db.Decimal(18, 0)
+  bankReference    String?               @db.VarChar(80)
+  note             String?               @db.VarChar(500)
+  receivedAt       DateTime              @db.Timestamptz(3)
+  recordedById     String                @db.Uuid
+  reversalRequestId String?              @unique @db.Uuid
+  reversedAt       DateTime?             @db.Timestamptz(3)
+  createdAt        DateTime              @default(now()) @db.Timestamptz(3)
+
+  order      Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customer   User                @relation("paymentCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  recordedBy User                @relation("paymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  allocations PaymentAllocation[]
+
+  @@index([orderId, status])
+  @@map("customer_payments")
+}
+
+model PaymentAllocation {
+  id        String          @id @default(uuid()) @db.Uuid
+  paymentId String          @db.Uuid
+  invoiceId String          @db.Uuid
+  amount    Decimal         @db.Decimal(18, 0)
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+
+  payment CustomerPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  invoice SalesInvoice    @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("payment_allocations")
 }
 
 // ---------------------------------------------------------------- V3.4 sales: quotations (SAL-03, D-SAL-02)

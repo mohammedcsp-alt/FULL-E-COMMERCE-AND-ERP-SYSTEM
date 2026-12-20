@@ -93,6 +93,11 @@ export default async function SalesInvoiceDetail({ params }: { params: Promise<{
           <Link className="btn btn-primary" href={`/admin/sales/delivery-notes/new?orderId=${inv.order.id}`}>{L('إصدار إشعار تسليم لهذا الطلب', 'Issue a delivery note for this order')}</Link>
         </Card>
       )}
+      {inv.status === 'ISSUED' && g.user.permissions.has(PERMISSIONS.PAYMENT_RECORD) && (
+        <Card title={L('دفعة', 'Payment')}>
+          <Link className="btn btn-primary" href={`/admin/sales/payments/new?orderId=${inv.order.id}`}>{L('تسجيل دفعة لهذا الطلب', 'Record a payment for this order')}</Link>
+        </Card>
+      )}
       {inv.status === 'ISSUED' && g.user.permissions.has(PERMISSIONS.RETURN_MANAGE) && (
         <Card title={L('مرتجع', 'Return')}>
           <Link className="btn" href={`/admin/sales/returns/new?orderId=${inv.order.id}`}>{L('طلب مرتجع لهذا الطلب', 'Request a return for this order')}</Link>

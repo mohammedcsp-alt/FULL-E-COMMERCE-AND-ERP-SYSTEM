@@ -195,6 +195,7 @@ model User {
   creditNotesMade  CreditNote[]              @relation("creditNoteCreator")
   quotationsFor    Quotation[]              @relation("quotationCustomer")
   quotationsMade   Quotation[]              @relation("quotationCreator")
+  deliveryNotesIssued DeliveryNote[]        @relation("deliveryNoteIssuer")
 
   @@index([userType, status])
   @@map("users")
@@ -802,6 +803,7 @@ model Order {
   idempotencyRecord IdempotencyRecord?
   creditNotes       CreditNote[]
   quotation         Quotation?   @relation("quotationOrder")
+  deliveryNotes     DeliveryNote[]
 
   @@index([customerId, submittedAt])
   @@index([status])
@@ -1367,6 +1369,38 @@ model CreditNote {
   @@index([salesInvoiceId, status])
   @@index([orderId, status])
   @@map("credit_notes")
+}
+
+// ---------------------------------------------------------------- V3.4 sales: delivery notes (dispatch documents, no prices)
+
+enum DeliveryNoteStatus {
+  ISSUED
+  CANCELLED
+}
+
+/**
+ * Dispatch document for physical goods. Carries quantities only (no prices). Quantities come from the latest ISSUED invoice revision minus already-issued notes.
+ */
+model DeliveryNote {
+  id                 String             @id @default(uuid()) @db.Uuid
+  deliveryNoteNumber String             @unique @db.VarChar(40)
+  orderId            String             @db.Uuid
+  status             DeliveryNoteStatus @default(ISSUED)
+  lines              Json
+  recipient          Json
+  courierName        String?            @db.VarChar(120)
+  note               String?            @db.VarChar(500)
+  printCount         Int                @default(0)
+  issuedAt           DateTime           @default(now()) @db.Timestamptz(3)
+  issuedById         String             @db.Uuid
+  cancelledAt        DateTime?          @db.Timestamptz(3)
+  cancelReason       String?            @db.VarChar(500)
+
+  order    Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  issuedBy User  @relation("deliveryNoteIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
+
+  @@index([orderId, status])
+  @@map("delivery_notes")
 }
 
 // ---------------------------------------------------------------- V3.4 sales: quotations (SAL-03, D-SAL-02)

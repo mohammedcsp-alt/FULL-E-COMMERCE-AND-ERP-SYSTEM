@@ -51,6 +51,8 @@ export const PERMISSIONS = {
   QUOTATION_VIEW: 'quotation.view',
   QUOTATION_MANAGE: 'quotation.manage',
   QUOTATION_CONVERT: 'quotation.convert',
+  DELIVERY_NOTE_VIEW: 'delivery_note.view',
+  DELIVERY_NOTE_MANAGE: 'delivery_note.manage',
   REPORT_VIEW: 'report.view',
   REPORT_EXPORT: 'report.export',
   CONTENT_EDIT: 'content.edit',
@@ -115,6 +117,8 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionCode, string> = {
   'quotation.view': 'View quotations',
   'quotation.manage': 'Create, edit, send, accept, reject and cancel quotations',
   'quotation.convert': 'Convert an accepted quotation into a sales order',
+  'delivery_note.view': 'View delivery notes',
+  'delivery_note.manage': 'Issue, print and cancel delivery notes',
   'report.view': 'View reports',
   'report.export': 'Export reports to Excel/PDF',
   'content.edit': 'Edit CMS content',
@@ -150,13 +154,13 @@ export const SYSTEM_ROLES: Record<string, { nameAr: string; permissions: Permiss
   },
   ORDER_OPERATOR: {
     nameAr: 'موظف طلبات',
-    permissions: ['admin.access', 'order.view', 'order.cancel.approve', 'order.lock_prep', 'customer.view', 'reservation.view', 'shipping.manage', 'quotation.view', 'quotation.manage', 'quotation.convert'],
+    permissions: ['admin.access', 'order.view', 'order.cancel.approve', 'order.lock_prep', 'customer.view', 'reservation.view', 'shipping.manage', 'quotation.view', 'quotation.manage', 'quotation.convert', 'delivery_note.view', 'delivery_note.manage'],
   },
   PICKER: { nameAr: 'موظف تجهيز', permissions: ['admin.access', 'fulfillment.view', 'fulfillment.pick', 'fulfillment.print'] },
   CHECKER: { nameAr: 'موظف تدقيق', permissions: ['admin.access', 'fulfillment.view', 'fulfillment.check'] },
   PACKER: {
     nameAr: 'موظف تعليب وتسليم',
-    permissions: ['admin.access', 'fulfillment.view', 'fulfillment.pack', 'fulfillment.handover', 'fulfillment.print'],
+    permissions: ['admin.access', 'fulfillment.view', 'fulfillment.pack', 'fulfillment.handover', 'fulfillment.print', 'delivery_note.view', 'delivery_note.manage'],
   },
   ACCOUNTANT: {
     nameAr: 'محاسب',

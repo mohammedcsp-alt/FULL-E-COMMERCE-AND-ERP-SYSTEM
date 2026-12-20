@@ -196,6 +196,8 @@ model User {
   quotationsFor    Quotation[]              @relation("quotationCustomer")
   quotationsMade   Quotation[]              @relation("quotationCreator")
   deliveryNotesIssued DeliveryNote[]        @relation("deliveryNoteIssuer")
+  salesReturnsRequested SalesReturn[]       @relation("salesReturnRequester")
+  salesReturnsApproved  SalesReturn[]       @relation("salesReturnApprover")
 
   @@index([userType, status])
   @@map("users")
@@ -556,6 +558,7 @@ model Sku {
   favorites       Favorite[]
   recentViews     RecentView[]
   quotationItems  QuotationItem[]
+  salesReturnLines SalesReturnLine[]
 
   @@index([categoryId])
   @@index([modelId])
@@ -804,6 +807,7 @@ model Order {
   creditNotes       CreditNote[]
   quotation         Quotation?   @relation("quotationOrder")
   deliveryNotes     DeliveryNote[]
+  salesReturns      SalesReturn[]
 
   @@index([customerId, submittedAt])
   @@index([status])
@@ -1291,6 +1295,7 @@ model SalesInvoice {
 
   order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   creditNotes CreditNote[]
+  salesReturns SalesReturn[]
 
   @@unique([orderId, revision])
   @@map("sales_invoices")
@@ -1363,6 +1368,7 @@ model CreditNote {
 
   invoice   SalesInvoice @relation(fields: [salesInvoiceId], references: [id], onDelete: Restrict)
   order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  salesReturn SalesReturn?
   customer  User         @relation("creditNoteCustomer", fields: [customerId], references: [id], onDelete: Restrict)
   createdBy User         @relation("creditNoteCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
@@ -1401,6 +1407,78 @@ model DeliveryNote {
 
   @@index([orderId, status])
   @@map("delivery_notes")
+}
+
+// ---------------------------------------------------------------- V3.4 sales: returns (SAL-07, D-SAL-06)
+
+enum SalesReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  CANCELLED
+  RECEIVED
+  CLOSED
+}
+
+enum ReturnCondition {
+  GOOD
+  DAMAGED
+}
+
+enum ReturnDisposition {
+  RESTOCKED
+  SCRAPPED
+}
+
+/**
+ * Customer return of delivered goods. Lifecycle: REQUESTED → APPROVED (second person) → RECEIVED (physical receipt) →
+ * CLOSED (every line inspected). Stock returns to the balance only at inspection, once per line, never for DAMAGED goods.
+ */
+model SalesReturn {
+  id                String            @id @default(uuid()) @db.Uuid
+  returnNumber      String            @unique @db.VarChar(40)
+  orderId           String            @db.Uuid
+  invoiceId         String            @db.Uuid
+  status            SalesReturnStatus @default(REQUESTED)
+  reason            String            @db.VarChar(500)
+  requestedById     String            @db.Uuid
+  approvedById      String?           @db.Uuid
+  decisionReason    String?           @db.VarChar(500)
+  creditNoteId      String?           @unique @db.Uuid
+  requestedAt       DateTime          @default(now()) @db.Timestamptz(3)
+  decidedAt         DateTime?         @db.Timestamptz(3)
+  receivedAt        DateTime?         @db.Timestamptz(3)
+  closedAt          DateTime?         @db.Timestamptz(3)
+
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  invoice    SalesInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  requestedBy User        @relation("salesReturnRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  User?       @relation("salesReturnApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  creditNote  CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: Restrict)
+  lines       SalesReturnLine[]
+
+  @@index([orderId, status])
+  @@map("sales_returns")
+}
+
+model SalesReturnLine {
+  id           String             @id @default(uuid()) @db.Uuid
+  returnId     String             @db.Uuid
+  skuId        String             @db.Uuid
+  sku          String             @db.VarChar(64)
+  title        String             @db.VarChar(200)
+  requestedQty Int
+  receivedQty  Int?
+  condition    ReturnCondition?
+  disposition  ReturnDisposition?
+  inspectedAt  DateTime?          @db.Timestamptz(3)
+  inspectedById String?           @db.Uuid
+
+  salesReturn SalesReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  skuRef      Sku         @relation(fields: [skuId], references: [id], onDelete: Restrict)
+
+  @@unique([returnId, skuId])
+  @@map("sales_return_lines")
 }
 
 // ---------------------------------------------------------------- V3.4 sales: quotations (SAL-03, D-SAL-02)

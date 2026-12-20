@@ -27,7 +27,7 @@ const SALES_GROUP: NavGroup = {
     { href: '/admin/orders', ar: 'أوامر البيع', en: 'Sales Orders', perm: PERMISSIONS.ORDER_VIEW, counter: 'salesOrdersRequiringAction' },
     { href: '/admin/sales/delivery-notes', ar: 'إشعارات التسليم', en: 'Delivery Notes', perm: PERMISSIONS.DELIVERY_NOTE_VIEW },
     { href: '/admin/sales/invoices', ar: 'الفواتير', en: 'Sales Invoices', perm: PERMISSIONS.FINANCE_VIEW },
-    { ar: 'المرتجعات', en: 'Sales Returns' },
+    { href: '/admin/sales/returns', ar: 'المرتجعات', en: 'Sales Returns', perm: PERMISSIONS.RETURN_VIEW },
     { href: '/admin/sales/credit-notes', ar: 'الإشعارات الدائنة', en: 'Credit Notes', perm: PERMISSIONS.CREDIT_NOTE_VIEW, counter: 'creditNotesAwaitingApproval' },
     { href: '/accounting/shipments', ar: 'مدفوعات العملاء', en: 'Customer Payments', perm: PERMISSIONS.FINANCE_VIEW },
     { href: '/accounting/shipments', ar: 'محاضر التسليم', en: 'Delivery Records', perm: PERMISSIONS.FINANCE_VIEW },

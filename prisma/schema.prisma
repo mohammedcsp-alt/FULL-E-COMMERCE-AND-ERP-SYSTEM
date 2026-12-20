@@ -55,6 +55,7 @@ enum InventoryMovementType {
   RESERVATION_CONSUME
   HANDOVER_DEDUCT
   RETURN_RESTOCK
+  PURCHASE_RECEIPT
 }
 
 enum AlertType {
@@ -202,6 +203,10 @@ model User {
   paymentsFrom          CustomerPayment[]  @relation("paymentCustomer")
   backordersCreated     Backorder[]        @relation("backorderCreator")
   backordersFor         Backorder[]        @relation("backorderCustomer")
+  purchaseOrdersCreated PurchaseOrder[]    @relation("poCreator")
+  purchaseOrdersApproved PurchaseOrder[]   @relation("poApprover")
+  goodsReceiptsCreated  GoodsReceipt[]     @relation("grCreator")
+  fxRatesRecorded       FxRate[]           @relation("fxRecorder")
 
   @@index([userType, status])
   @@map("users")
@@ -564,6 +569,11 @@ model Sku {
   quotationItems  QuotationItem[]
   salesReturnLines SalesReturnLine[]
   backorders       Backorder[]
+  supplierLinks    SupplierSkuLink[]
+  purchaseOrderLines PurchaseOrderLine[]
+  goodsReceiptLines GoodsReceiptLine[]
+  costState        SkuCostState?
+  costHistory      PurchaseCostHistory[]
 
   @@index([categoryId])
   @@index([modelId])
@@ -1662,4 +1672,239 @@ model QuotationItem {
 
   @@unique([quotationId, skuId])
   @@map("quotation_items")
+}
+
+
+// ---------------------------------------------------------------------------
+// V3.5 Purchase Management foundation (PUR-01, PUR-05, PUR-06 groundwork).
+// Money: IQD is whole dinars in Decimal(18,0) elsewhere; purchase costs use Decimal(18,4)
+// because foreign-currency unit costs and historical average costs need fractional precision.
+// ---------------------------------------------------------------------------
+
+enum SupplierStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum PurchaseExpenseType {
+  FREIGHT
+  CUSTOMS
+  ACQUISITION
+}
+
+enum LandedCostAllocationMethod {
+  ITEM_VALUE
+  QUANTITY
+  WEIGHT
+  MANUAL
+}
+
+model Supplier {
+  id               String         @id @default(uuid()) @db.Uuid
+  supplierNumber   String         @unique @db.VarChar(40)
+  nameAr           String         @db.VarChar(255)
+  nameEn           String         @db.VarChar(255)
+  contactName      String?        @db.VarChar(160)
+  phone            String?        @db.VarChar(40)
+  email            String?        @db.VarChar(255)
+  address          String?        @db.VarChar(500)
+  country          String?        @db.VarChar(80)
+  defaultCurrency  String         @default("IQD") @db.VarChar(3)
+  paymentTermsDays Int            @default(0)
+  status           SupplierStatus @default(ACTIVE)
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @db.Timestamptz(3)
+
+  skuLinks        SupplierSkuLink[]
+  purchaseOrders  PurchaseOrder[]
+
+  @@map("suppliers")
+}
+
+model SupplierSkuLink {
+  id             String   @id @default(uuid()) @db.Uuid
+  supplierId     String   @db.Uuid
+  skuId          String   @db.Uuid
+  supplierSkuCode String? @db.VarChar(80)
+  leadTimeDays   Int      @default(0)
+  lastUnitCost   Decimal? @db.Decimal(18, 4)
+  lastCurrency   String?  @db.VarChar(3)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  sku      Sku      @relation(fields: [skuId], references: [id], onDelete: Restrict)
+
+  @@unique([supplierId, skuId])
+  @@index([skuId])
+  @@map("supplier_sku_links")
+}
+
+/** Historical exchange rates to IQD. Rows are append-only; a PO keeps the rate it was created with. */
+model FxRate {
+  id          String   @id @default(uuid()) @db.Uuid
+  currency    String   @db.VarChar(3)
+  rateToIqd   Decimal  @db.Decimal(18, 6)
+  effectiveAt DateTime @db.Timestamptz(3)
+  recordedById String  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  recordedBy User @relation("fxRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([currency, effectiveAt])
+  @@map("fx_rates")
+}
+
+model PurchaseOrder {
+  id                String              @id @default(uuid()) @db.Uuid
+  poNumber          String              @unique @db.VarChar(40)
+  supplierId        String              @db.Uuid
+  status            PurchaseOrderStatus @default(DRAFT)
+  currency          String              @db.VarChar(3)
+  fxRateToIqd       Decimal             @db.Decimal(18, 6)
+  orderDate         DateTime            @db.Timestamptz(3)
+  expectedDate      DateTime?           @db.Timestamptz(3)
+  note              String?             @db.VarChar(500)
+  version           Int                 @default(0)
+  approvedById      String?             @db.Uuid
+  approvedAt        DateTime?           @db.Timestamptz(3)
+  createdById       String              @db.Uuid
+  createdAt         DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @db.Timestamptz(3)
+
+  supplier     Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  lines        PurchaseOrderLine[]
+  expenses     PurchaseExpense[]
+  receipts     GoodsReceipt[]
+  createdBy    User                 @relation("poCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy   User?                @relation("poApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+
+  @@index([supplierId, status])
+  @@index([status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id              String   @id @default(uuid()) @db.Uuid
+  purchaseOrderId String   @db.Uuid
+  lineNo          Int
+  skuId           String   @db.Uuid
+  qtyOrdered      Int
+  qtyReceived     Int      @default(0)
+  qtyRejected     Int      @default(0)
+  qtyDamaged      Int      @default(0)
+  unitCost        Decimal  @db.Decimal(18, 4)
+  discount        Decimal  @default(0) @db.Decimal(18, 4)
+  weightKg        Decimal? @db.Decimal(12, 3)
+
+  purchaseOrder PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  sku           Sku                 @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  receiptLines  GoodsReceiptLine[]
+
+  @@unique([purchaseOrderId, lineNo])
+  @@index([skuId])
+  @@map("purchase_order_lines")
+}
+
+/** Freight, customs and acquisition costs in the PO currency, with their IQD conversion and allocation method. */
+model PurchaseExpense {
+  id              String                     @id @default(uuid()) @db.Uuid
+  purchaseOrderId String                     @db.Uuid
+  type            PurchaseExpenseType
+  currency        String                     @db.VarChar(3)
+  amountForeign   Decimal                    @db.Decimal(18, 4)
+  rateToIqd       Decimal                    @db.Decimal(18, 6)
+  amountIqd       Decimal                    @db.Decimal(18, 4)
+  allocation      LandedCostAllocationMethod @default(ITEM_VALUE)
+  description     String?                    @db.VarChar(255)
+  createdAt       DateTime                   @default(now()) @db.Timestamptz(3)
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseOrderId])
+  @@map("purchase_expenses")
+}
+
+model GoodsReceipt {
+  id                String   @id @default(uuid()) @db.Uuid
+  grNumber          String   @unique @db.VarChar(40)
+  purchaseOrderId   String   @db.Uuid
+  idempotencyKey    String   @unique @db.VarChar(128)
+  receivedAt        DateTime @db.Timestamptz(3)
+  note              String?  @db.VarChar(500)
+  createdById       String   @db.Uuid
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  purchaseOrder PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  createdBy     User                @relation("grCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  lines         GoodsReceiptLine[]
+
+  @@index([purchaseOrderId])
+  @@map("goods_receipts")
+}
+
+/** One inspected receipt line. Only qtyAccepted increases sellable inventory. */
+model GoodsReceiptLine {
+  id                String   @id @default(uuid()) @db.Uuid
+  goodsReceiptId    String   @db.Uuid
+  purchaseOrderLineId String @db.Uuid
+  skuId             String   @db.Uuid
+  qtyReceived       Int
+  qtyAccepted       Int
+  qtyRejected       Int
+  qtyDamaged        Int
+  unitLandedCostIqd Decimal  @db.Decimal(18, 4)
+  unitCostIqd       Decimal  @db.Decimal(18, 4)
+
+  goodsReceipt      GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Restrict)
+  purchaseOrderLine PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
+  sku               Sku               @relation(fields: [skuId], references: [id], onDelete: Restrict)
+
+  @@index([skuId])
+  @@index([purchaseOrderLineId])
+  @@map("goods_receipt_lines")
+}
+
+/** Current Moving Weighted Average Cost state per SKU (IQD). */
+model SkuCostState {
+  skuId                 String   @id @db.Uuid
+  onHandQtyForCost      Int      @default(0)
+  avgCostIqd            Decimal  @default(0) @db.Decimal(18, 4)
+  lastPurchaseCostIqd   Decimal? @db.Decimal(18, 4)
+  lastLandedCostIqd     Decimal? @db.Decimal(18, 4)
+  version               Int      @default(0)
+  updatedAt             DateTime @updatedAt @db.Timestamptz(3)
+
+  sku Sku @relation(fields: [skuId], references: [id], onDelete: Cascade)
+
+  @@map("sku_cost_states")
+}
+
+/** Append-only cost history: never rewritten, and never used to recompute recognized Sales profit. */
+model PurchaseCostHistory {
+  id                 String   @id @default(uuid()) @db.Uuid
+  skuId              String   @db.Uuid
+  goodsReceiptLineId String   @unique @db.Uuid
+  qtyAccepted        Int
+  unitLandedCostIqd  Decimal  @db.Decimal(18, 4)
+  previousAvgCostIqd Decimal  @db.Decimal(18, 4)
+  newAvgCostIqd      Decimal  @db.Decimal(18, 4)
+  previousQtyForCost Int
+  newQtyForCost      Int
+  rateToIqd          Decimal  @db.Decimal(18, 6)
+  occurredAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  sku Sku @relation(fields: [skuId], references: [id], onDelete: Restrict)
+
+  @@index([skuId, occurredAt])
+  @@map("purchase_cost_history")
 }

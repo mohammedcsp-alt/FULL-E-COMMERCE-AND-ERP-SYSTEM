@@ -9,7 +9,7 @@ import { PERMISSIONS } from '@/lib/rbac';
  *
  * Counters are computed per request (the admin layout is dynamic), so they reflect the database on every navigation.
  */
-export type SalesCounterKey = 'customersAwaitingApproval' | 'salesOrdersRequiringAction' | 'creditNotesAwaitingApproval';
+export type SalesCounterKey = 'customersAwaitingApproval' | 'salesOrdersRequiringAction' | 'creditNotesAwaitingApproval' | 'backordersOpen';
 
 export async function getSalesCounters(permissions: ReadonlySet<string>): Promise<Partial<Record<SalesCounterKey, number>>> {
   const out: Partial<Record<SalesCounterKey, number>> = {};
@@ -34,6 +34,14 @@ export async function getSalesCounters(permissions: ReadonlySet<string>): Promis
     jobs.push(
       db.approvalRequest.count({ where: { status: 'PENDING', kind: 'CREDIT_NOTE_POST' } }).then((n) => {
         out.creditNotesAwaitingApproval = n;
+      }),
+    );
+  }
+  if (permissions.has(PERMISSIONS.BACKORDER_VIEW)) {
+    // Open backorders (OPEN or PARTIALLY_ALLOCATED), the same set as backorders.OPEN_FOR_ALLOCATION.
+    jobs.push(
+      db.backorder.count({ where: { status: { in: ['OPEN', 'PARTIALLY_ALLOCATED'] } } }).then((n) => {
+        out.backordersOpen = n;
       }),
     );
   }

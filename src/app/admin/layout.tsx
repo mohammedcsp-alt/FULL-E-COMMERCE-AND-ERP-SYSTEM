@@ -31,8 +31,8 @@ const SALES_GROUP: NavGroup = {
     { href: '/admin/sales/credit-notes', ar: 'الإشعارات الدائنة', en: 'Credit Notes', perm: PERMISSIONS.CREDIT_NOTE_VIEW, counter: 'creditNotesAwaitingApproval' },
     { href: '/admin/sales/payments', ar: 'مدفوعات العملاء', en: 'Customer Payments', perm: PERMISSIONS.PAYMENT_VIEW },
     { href: '/accounting/shipments', ar: 'محاضر التسليم', en: 'Delivery Records', perm: PERMISSIONS.FINANCE_VIEW },
-    { href: '/accounting/couriers', ar: 'أرصدة الشحن', en: 'Shipping Balances', perm: PERMISSIONS.FINANCE_VIEW },
-    { ar: 'طلبات بانتظار التوريد', en: 'Backorders' },
+    { href: '/accounting/shipping-balances', ar: 'أرصدة الشحن', en: 'Shipping Balances', perm: PERMISSIONS.FINANCE_VIEW },
+    { href: '/admin/sales/backorders', ar: 'طلبات بانتظار التوريد', en: 'Backorders', perm: PERMISSIONS.BACKORDER_VIEW, counter: 'backordersOpen' },
   ],
 };
 

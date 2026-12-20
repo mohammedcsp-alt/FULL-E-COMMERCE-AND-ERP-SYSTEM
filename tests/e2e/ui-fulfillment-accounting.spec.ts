@@ -291,6 +291,36 @@ function allocationCard(page: Page, s: S, reference: string): Locator {
   return page.locator('section.card', { hasText: s.allocateTitle(reference) });
 }
 
+/**
+ * Maker–checker (V3.4 F1): a second person decides the pending request whose reason matches. The decision goes through the
+ * real approval API with the checker's own session, so the server enforces separation of duties. Walks the queue pages
+ * because older pending requests may sit before it.
+ */
+async function approvePendingByReason(checker: Page, reason: string) {
+  // The manager's form POST may still be in flight when this runs, so poll for the request (up to 30 s).
+  const deadline = Date.now() + 30_000;
+  let lastTotal = -1;
+  while (Date.now() < deadline) {
+    for (let page = 1; page <= 40; page++) {
+      const res = await checker.request.get(`/api/v1/sales/approvals?page=${page}`);
+      expect(res.status()).toBe(200);
+      const body = (await res.json()) as { data: { items: Array<{ id: string; reason: string }>; total: number } };
+      lastTotal = body.data.total;
+      const hit = body.data.items.find((r) => r.reason === reason);
+      if (hit) {
+        const decided = await checker.request.post(`/api/v1/sales/approvals/${hit.id}/decide`, {
+          data: { approve: true, reason: 'E2E second-person approval' },
+        });
+        expect(decided.status()).toBe(200);
+        return;
+      }
+      if (body.data.items.length === 0) break;
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error(`no pending approval with reason: ${reason} (queue total=${lastTotal}) after 30s`);
+}
+
 /* ------------------------------------------------------------------ tests */
 
 test.describe('fulfillment and accounting (UI)', () => {
@@ -546,6 +576,11 @@ test.describe('fulfillment and accounting (UI)', () => {
       await form.locator('[name="signedAmount"]').fill('-1000');
       await form.locator('[name="reason"]').fill(reason);
       await form.getByRole('button', { name: s.recordAdjustment, exact: true }).click();
+      // maker–checker: the adjustment takes effect only after a second person approves it
+      const checker = await crew.open(STATE.accountant);
+      await approvePendingByReason(checker, reason);
+      await mgr.reload();
+      await mgr.waitForLoadState('networkidle');
       await expect.poll(() => iqd(kpi(mgr, s.kExpected))).toBe(before - 1000);
       // The form reloads the page. Wait for hydration, or the reverse click below is dropped (no request is sent).
       await mgr.waitForLoadState('networkidle');
@@ -560,6 +595,9 @@ test.describe('fulfillment and accounting (UI)', () => {
       const reversalReason = `E2E reversal ${u}`;
       answerDialogs(mgr, reversalReason);
       await adjRow.getByRole('button', { name: s.reverse, exact: true }).click();
+      await approvePendingByReason(checker, reversalReason);
+      await mgr.reload();
+      await mgr.waitForLoadState('networkidle');
       await expect.poll(() => iqd(kpi(mgr, s.kExpected))).toBe(before);
 
       const original = mgr.locator('tr', { hasText: reason });
@@ -614,8 +652,16 @@ test.describe('fulfillment and accounting (UI)', () => {
       await paid.locator('[name="reference"]').fill(`E2E-FEE-${u}`);
       await paid.locator('[name="paidAt"]').fill(recentLocalInput());
       await paid.getByRole('button', { name: s.recordFee, exact: true }).click();
-      await expect(acc.getByText(s.feeOk)).toBeVisible();
-      await expect(acc.locator('tr', { hasText: `E2E-FEE-${u}` })).toHaveCount(1);
+      // maker–checker: the payment is recorded only after a second person approves it
+      // The accountant made the request, so a different user (the manager) must approve it.
+      await approvePendingByReason(run.mgr, `Courier fee payment E2E-FEE-${u}`);
+      // The fee form reloads the page itself; a reload racing that navigation is aborted, so poll and reload until the row shows.
+      await expect
+        .poll(async () => {
+          await acc.reload({ waitUntil: 'networkidle' }).catch(() => undefined);
+          return acc.locator('tr', { hasText: `E2E-FEE-${u}` }).count();
+        }, { timeout: 30_000 })
+        .toBe(1);
 
       const over = formWith(acc, s.recordFee);
       await over.locator('[name="amount"]').fill('999999999');

@@ -57,6 +57,93 @@ async function replayOrResolve(existing: { requestHash: string; status: string; 
   return { order, replayed: true as const };
 }
 
+export type OrderDraft = {
+  lines: Array<{ skuId: string; sku: string; nameAr: string; nameEn: string; qualityCode: string | null; qty: number; unitPrice: Prisma.Decimal; lineTotal: Prisma.Decimal }>;
+  subtotal: Prisma.Decimal;
+  shippingFee: Prisma.Decimal;
+  total: Prisma.Decimal;
+  governorateId: string;
+  areaId: string | null;
+  address: unknown;
+  priceLevelCode: string;
+};
+
+/**
+ * Shared order creation (V3.4): order and item snapshots, stock reservation, fulfillment job, event, audit and in-app
+ * notice. Used by storefront checkout and by quotation conversion, so both reserve stock the same way.
+ * Callers own the idempotency record and any cart changes.
+ */
+export async function insertOrderInTx(
+  tx: Tx,
+  input: {
+    customerId: string;
+    idempotencyKey: string;
+    draft: OrderDraft;
+    note: string | null;
+    ip: string | null;
+    quoteHash: string;
+    auditAction: 'order.submit' | 'order.submit.quotation';
+    eventMetadata?: Record<string, unknown>;
+  },
+) {
+  const orderNumber = await nextOrderNumber(tx);
+  const order = await tx.order.create({
+    data: {
+      orderNumber,
+      customerId: input.customerId,
+      status: 'SUBMITTED',
+      subtotal: input.draft.subtotal,
+      shippingFee: input.draft.shippingFee,
+      totalCod: input.draft.total,
+      currency: 'IQD',
+      governorateId: input.draft.governorateId,
+      areaId: input.draft.areaId,
+      addressSnapshot: input.draft.address as unknown as Prisma.InputJsonValue,
+      priceLevelCode: input.draft.priceLevelCode,
+      customerNote: input.note ?? null,
+      idempotencyKey: input.idempotencyKey,
+      version: 1,
+      items: {
+        create: input.draft.lines.map((l) => ({
+          skuId: l.skuId,
+          skuSnapshot: l.sku,
+          titleSnapshot: l.nameEn || l.nameAr,
+          qualitySnapshot: l.qualityCode,
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+          lineTotal: l.lineTotal,
+          priceLevelCode: input.draft.priceLevelCode,
+        })),
+      },
+    },
+  });
+
+  const hours = await getNumberSetting(tx, 'reservation.hours', 24);
+  await reserveLines(tx, {
+    orderId: order.id,
+    lines: input.draft.lines.map((l) => ({ skuId: l.skuId, qty: l.qty })),
+    expiresAt: addHours(new Date(), Math.min(168, Math.max(1, hours))),
+    actorId: input.customerId,
+  });
+
+  // Preparation queue entry (fulfillment module, temporary/replaceable). Created in the same transaction.
+  await ensureFulfillmentJob(tx, order.id);
+
+  await tx.orderEvent.create({
+    data: { orderId: order.id, eventType: 'SUBMITTED', fromStatus: null, toStatus: 'SUBMITTED', actorId: input.customerId, metadata: { quoteHash: input.quoteHash, ...(input.eventMetadata ?? {}) } },
+  });
+  await writeAudit(tx, {
+    actorId: input.customerId,
+    action: input.auditAction,
+    entityType: 'order',
+    entityId: order.id,
+    after: { orderNumber, total: toApiAmount(input.draft.total), lines: input.draft.lines.length },
+    ip: input.ip ?? null,
+  });
+      await notify(tx, input.customerId, 'order.submitted', { orderNumber });
+    return order;
+}
+
 export async function placeOrder(input: PlaceOrderInput) {
   const requestHash = requestHashOf(input);
 
@@ -87,51 +174,14 @@ export async function placeOrder(input: PlaceOrderInput) {
       const maxLines = await getNumberSetting(tx, 'order.maxLinesPerOrder', 200);
       if (quote.lines.length > maxLines) throw errors.validation(`An order may have at most ${maxLines} lines`);
 
-      const orderNumber = await nextOrderNumber(tx);
-      const order = await tx.order.create({
-        data: {
-          orderNumber,
-          customerId: input.customerId,
-          status: 'SUBMITTED',
-          subtotal: quote.subtotal,
-          shippingFee: quote.shippingFee,
-          totalCod: quote.total,
-          currency: 'IQD',
-          governorateId: quote.governorateId,
-          areaId: quote.areaId,
-          addressSnapshot: quote.address as unknown as Prisma.InputJsonValue,
-          priceLevelCode: quote.priceLevelCode,
-          customerNote: input.note ?? null,
-          idempotencyKey: input.idempotencyKey,
-          version: 1,
-          items: {
-            create: quote.lines.map((l) => ({
-              skuId: l.skuId,
-              skuSnapshot: l.sku,
-              titleSnapshot: l.nameEn || l.nameAr,
-              qualitySnapshot: l.qualityCode,
-              qty: l.qty,
-              unitPrice: l.unitPrice,
-              lineTotal: l.lineTotal,
-              priceLevelCode: quote.priceLevelCode,
-            })),
-          },
-        },
-      });
-
-      const hours = await getNumberSetting(tx, 'reservation.hours', 24);
-      await reserveLines(tx, {
-        orderId: order.id,
-        lines: quote.lines.map((l) => ({ skuId: l.skuId, qty: l.qty })),
-        expiresAt: addHours(new Date(), Math.min(168, Math.max(1, hours))),
-        actorId: input.customerId,
-      });
-
-      // Preparation queue entry (fulfillment module, temporary/replaceable). Created in the same transaction.
-      await ensureFulfillmentJob(tx, order.id);
-
-      await tx.orderEvent.create({
-        data: { orderId: order.id, eventType: 'SUBMITTED', fromStatus: null, toStatus: 'SUBMITTED', actorId: input.customerId, metadata: { quoteHash: quote.quoteHash } },
+      const order = await insertOrderInTx(tx, {
+        customerId: input.customerId,
+        idempotencyKey: input.idempotencyKey,
+        draft: quote,
+        note: input.note ?? null,
+        ip: input.ip ?? null,
+        quoteHash: quote.quoteHash,
+        auditAction: 'order.submit',
       });
       const cart = await tx.cart.findUnique({ where: { customerId: input.customerId } });
       if (cart) await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
@@ -139,15 +189,6 @@ export async function placeOrder(input: PlaceOrderInput) {
         where: { customerId_key: { customerId: input.customerId, key: input.idempotencyKey } },
         data: { status: 'COMPLETED', orderId: order.id },
       });
-      await writeAudit(tx, {
-        actorId: input.customerId,
-        action: 'order.submit',
-        entityType: 'order',
-        entityId: order.id,
-        after: { orderNumber, total: toApiAmount(quote.total), lines: quote.lines.length },
-        ip: input.ip ?? null,
-      });
-      await notify(tx, input.customerId, 'order.submitted', { orderNumber });
       return { order, replayed: false as const };
     });
     return { order: await db.order.findUniqueOrThrow({ where: { id: result.order.id }, include: { items: true } }), replayed: result.replayed };

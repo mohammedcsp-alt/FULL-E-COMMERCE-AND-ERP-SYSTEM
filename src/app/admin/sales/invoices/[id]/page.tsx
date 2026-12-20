@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHeader, Money, Badge, Card } from '@/components/ui';
 import { formatDateTime } from '@/lib/time';
 import { PERMISSIONS } from '@/lib/rbac';
+import { CreditNoteForm } from '../../_components/CreditNoteForm';
 import { AppError } from '@/lib/errors';
 import { gatePage, isUuid, NotFoundCard } from '@/app/admin/_lib/gate';
 import { getSalesInvoice } from '@/modules/sales/invoices';
@@ -87,6 +88,11 @@ export default async function SalesInvoiceDetail({ params }: { params: Promise<{
           </table>
         </div>
       </Card>
+      {inv.status === 'ISSUED' && g.user.permissions.has(PERMISSIONS.CREDIT_NOTE_MANAGE) && (
+        <Card title={L('إشعار دائن جديد', 'New credit note')}>
+          <CreditNoteForm invoiceId={inv.id} locale={locale} lines={inv.lines.map((l) => ({ sku: l.sku, title: l.title, qty: l.qty, lineTotal: l.lineTotal }))} />
+        </Card>
+      )}
       <Card title={L('المراجعات', 'Revisions')}>
         <div className="table-wrap adm-table">
           <table>

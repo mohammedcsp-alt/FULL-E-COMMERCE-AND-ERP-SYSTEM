@@ -189,6 +189,10 @@ model User {
   favorites        Favorite[]
   recentViews      RecentView[]
   idempotency      IdempotencyRecord[]
+  approvalsMade    ApprovalRequest[]         @relation("approvalMaker")
+  approvalsChecked ApprovalRequest[]         @relation("approvalChecker")
+  creditNotesFor   CreditNote[]              @relation("creditNoteCustomer")
+  creditNotesMade  CreditNote[]              @relation("creditNoteCreator")
 
   @@index([userType, status])
   @@map("users")
@@ -793,6 +797,7 @@ model Order {
   shipment          CourierShipment?
   invoices          SalesInvoice[]
   idempotencyRecord IdempotencyRecord?
+  creditNotes       CreditNote[]
 
   @@index([customerId, submittedAt])
   @@index([status])
@@ -1278,8 +1283,84 @@ model SalesInvoice {
   issuedById          String?       @db.Uuid
   printCount          Int           @default(0)
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  creditNotes CreditNote[]
 
   @@unique([orderId, revision])
   @@map("sales_invoices")
+}
+
+// ---------------------------------------------------------------- V3.4 sales: maker–checker and credit notes
+
+enum ApprovalKind {
+  CREDIT_NOTE_POST
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CreditNoteStatus {
+  DRAFT
+  PENDING_APPROVAL
+  POSTED
+  REJECTED
+}
+
+/**
+ * Generic maker–checker request (D-SAL-10). The maker never decides their own request; decision and effect are one transaction.
+ */
+model ApprovalRequest {
+  id             String         @id @default(uuid()) @db.Uuid
+  kind           ApprovalKind
+  status         ApprovalStatus @default(PENDING)
+  subjectType    String         @db.VarChar(40)
+  subjectId      String         @db.Uuid
+  payload        Json
+  reason         String         @db.VarChar(500)
+  makerId        String         @db.Uuid
+  checkerId      String?        @db.Uuid
+  decisionReason String?        @db.VarChar(500)
+  resultRef      String?        @db.VarChar(120)
+  idempotencyKey String         @unique @db.VarChar(128)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  decidedAt      DateTime?      @db.Timestamptz(3)
+
+  maker   User  @relation("approvalMaker", fields: [makerId], references: [id], onDelete: Restrict)
+  checker User? @relation("approvalChecker", fields: [checkerId], references: [id], onDelete: Restrict)
+
+  @@index([status, kind])
+  @@index([subjectType, subjectId])
+  @@map("approval_requests")
+}
+
+/**
+ * Independent financial document linked to an original invoice. The invoice itself is never edited.
+ */
+model CreditNote {
+  id                String           @id @default(uuid()) @db.Uuid
+  creditNoteNumber  String           @unique @db.VarChar(40)
+  salesInvoiceId    String           @db.Uuid
+  orderId           String           @db.Uuid
+  customerId        String           @db.Uuid
+  status            CreditNoteStatus @default(DRAFT)
+  currency          String           @default("IQD") @db.VarChar(3)
+  amount            Decimal          @db.Decimal(18, 0)
+  reason            String           @db.VarChar(500)
+  lines             Json
+  approvalRequestId String?          @unique @db.Uuid
+  createdById       String           @db.Uuid
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+  postedAt          DateTime?        @db.Timestamptz(3)
+
+  invoice   SalesInvoice @relation(fields: [salesInvoiceId], references: [id], onDelete: Restrict)
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customer  User         @relation("creditNoteCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy User         @relation("creditNoteCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([salesInvoiceId, status])
+  @@index([orderId, status])
+  @@map("credit_notes")
 }

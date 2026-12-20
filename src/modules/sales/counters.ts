@@ -9,7 +9,7 @@ import { PERMISSIONS } from '@/lib/rbac';
  *
  * Counters are computed per request (the admin layout is dynamic), so they reflect the database on every navigation.
  */
-export type SalesCounterKey = 'customersAwaitingApproval' | 'salesOrdersRequiringAction';
+export type SalesCounterKey = 'customersAwaitingApproval' | 'salesOrdersRequiringAction' | 'creditNotesAwaitingApproval';
 
 export async function getSalesCounters(permissions: ReadonlySet<string>): Promise<Partial<Record<SalesCounterKey, number>>> {
   const out: Partial<Record<SalesCounterKey, number>> = {};
@@ -26,6 +26,14 @@ export async function getSalesCounters(permissions: ReadonlySet<string>): Promis
     jobs.push(
       db.order.count({ where: { status: { in: ['ON_HOLD_LOCAL', 'CANCELLATION_REQUESTED'] } } }).then((n) => {
         out.salesOrdersRequiringAction = n;
+      }),
+    );
+  }
+  if (permissions.has(PERMISSIONS.APPROVAL_DECIDE)) {
+    // Credit notes waiting for a checker (maker–checker queue).
+    jobs.push(
+      db.approvalRequest.count({ where: { status: 'PENDING', kind: 'CREDIT_NOTE_POST' } }).then((n) => {
+        out.creditNotesAwaitingApproval = n;
       }),
     );
   }

@@ -24,7 +24,8 @@
     "demo:content": "dotenv -e .env -- tsx --conditions=react-server scripts/demo/seed-demo-content.ts",
     "otp:latest": "dotenv -e .env -- tsx --conditions=react-server scripts/dev-otp.ts",
     "owner:create": "dotenv -e .env -- tsx --conditions=react-server scripts/create-owner.ts",
-    "tester:create": "dotenv -e .env -- tsx --conditions=react-server scripts/create-admin-tester.ts"
+    "tester:create": "dotenv -e .env -- tsx --conditions=react-server scripts/create-admin-tester.ts",
+    "rbac:sync": "dotenv -e .env -- tsx --conditions=react-server scripts/sync-rbac.ts"
   },
   "engines": {
     "node": ">=20.9"

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
+import type { CurrentUser } from '@/lib/session';
+import { decideApproval } from '@/modules/sales/approvals';
 import { actorFor, createActiveCustomer, createSkuFixture, placeTestOrder, skuRow, STAFF } from '../helpers/fixtures';
 import { assignJob, startPicking, submitPick, startChecking, submitCheck, resolveDiscrepancy, startPacking, addPackage, finishPacking, handOver } from '@/modules/fulfillment/service';
 import {
@@ -16,6 +18,12 @@ import {
 
 const NET_COURIER = 'Synthetic Courier One'; // NET_DEDUCTION, fee 3000
 const GROSS_COURIER = 'Synthetic Courier Two'; // GROSS_REMITTANCE, fee 2500
+
+/** The checker approves a pending request and gets back the id of the record it created. */
+async function approveBy(checker: CurrentUser, pending: { approvalId: string }): Promise<string> {
+  const r = await decideApproval(checker, { requestId: pending.approvalId, approve: true, reason: 'second person approves' });
+  return r.resultRef as string;
+}
 
 async function courierId(name: string) {
   return (await db.courier.findUniqueOrThrow({ where: { name } })).id;
@@ -187,10 +195,15 @@ describe('courier settlement — NET_DEDUCTION and GROSS_REMITTANCE (ACC-04..ACC
 
     await expect(recordFeePayment(accountant, { courierId: shipment.courierId, amount: '999999', paidAt: new Date(), reference: `FEE-X-${randomUUID().slice(0, 8)}`, idempotencyKey: `fee-x-${randomUUID()}` })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     const key = `fee-${randomUUID()}`;
-    const paid = await recordFeePayment(accountant, { courierId: shipment.courierId, amount: '1000', paidAt: new Date(), reference: `FEE-${randomUUID().slice(0, 8)}`, idempotencyKey: key });
+    const manager = await actorFor(STAFF.manager);
+    const pending = await recordFeePayment(accountant, { courierId: shipment.courierId, amount: '1000', paidAt: new Date(), reference: `FEE-${randomUUID().slice(0, 8)}`, idempotencyKey: key });
+    expect(pending.status).toBe('PENDING_APPROVAL');
+    expect(await db.courierFeePayment.count({ where: { idempotencyKey: key } })).toBe(0);
+    await expect(decideApproval(accountant, { requestId: pending.approvalId, approve: true, reason: 'self approve' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const paidId = await approveBy(manager, pending);
     const replay = await recordFeePayment(accountant, { courierId: shipment.courierId, amount: '1000', paidAt: new Date(), reference: 'ignored-on-replay', idempotencyKey: key });
     expect(replay.replayed).toBe(true);
-    expect(replay.paymentId).toBe(paid.paymentId);
+    expect(replay.resultId).toBe(paidId);
     expect(await db.courierFeePayment.count({ where: { idempotencyKey: key } })).toBe(1);
   });
 
@@ -198,8 +211,10 @@ describe('courier settlement — NET_DEDUCTION and GROSS_REMITTANCE (ACC-04..ACC
     const fx = await createSkuFixture({ physical: 10, prices: { LEVEL_A: 15000 } });
     const f = await fulfil({ lines: [{ skuId: fx.skuId, sku: fx.sku, qty: 2 }], courier: NET_COURIER });
     const manager = await actorFor(STAFF.manager);
-    const adj = await createAdjustment(manager, { shipmentId: f.shipmentId, type: 'REJECTION_PARTIAL', signedAmount: '-15000', reason: 'customer refused one unit', idempotencyKey: `rej-${f.shipmentId}` });
-    expect(adj.replayed).toBe(false);
+    const accountant = await actorFor(STAFF.accountant);
+    const adjPending = await createAdjustment(manager, { shipmentId: f.shipmentId, type: 'REJECTION_PARTIAL', signedAmount: '-15000', reason: 'customer refused one unit', idempotencyKey: `rej-${f.shipmentId}` });
+    expect(adjPending.status).toBe('PENDING_APPROVAL');
+    const adjId = await approveBy(accountant, adjPending);
     const s = await db.courierShipment.findUniqueOrThrow({ where: { id: f.shipmentId } });
     const stmt = await courierStatement(s.courierId, {});
     expect(stmt.shipments.find((x) => x.shipmentId === f.shipmentId)!.codExpected).toBe(String(15000 + 4000));
@@ -209,15 +224,15 @@ describe('courier settlement — NET_DEDUCTION and GROSS_REMITTANCE (ACC-04..ACC
     expect(invoices[1].goodsTotal.toFixed(0)).toBe('15000');
 
     // a full rejection is recorded once per shipment
-    await createAdjustment(manager, { shipmentId: f.shipmentId, type: 'REJECTION_FULL', signedAmount: '-15000', reason: 'remaining goods refused', idempotencyKey: `rej2-${f.shipmentId}` });
+    await approveBy(accountant, await createAdjustment(manager, { shipmentId: f.shipmentId, type: 'REJECTION_FULL', signedAmount: '-15000', reason: 'remaining goods refused', idempotencyKey: `rej2-${f.shipmentId}` }));
     await expect(createAdjustment(manager, { shipmentId: f.shipmentId, type: 'REJECTION_FULL', signedAmount: '-1', reason: 'again', idempotencyKey: `rej3-${f.shipmentId}` })).rejects.toMatchObject({ code: 'CONFLICT' });
 
-    const rev = await reverseAdjustment(manager, { adjustmentId: adj.adjustmentId, reason: 'recorded in error', idempotencyKey: `rev-${f.shipmentId}` });
-    expect(rev.reversalId).toBeTruthy();
-    await expect(reverseAdjustment(manager, { adjustmentId: adj.adjustmentId, reason: 'twice', idempotencyKey: `rev2-${f.shipmentId}` })).rejects.toMatchObject({ code: 'CONFLICT' });
-    const reversed = await db.financialAdjustment.findUniqueOrThrow({ where: { id: rev.reversalId } });
+    const revId = await approveBy(accountant, await reverseAdjustment(manager, { adjustmentId: adjId, reason: 'recorded in error', idempotencyKey: `rev-${f.shipmentId}` }));
+    expect(revId).toBeTruthy();
+    await expect(reverseAdjustment(manager, { adjustmentId: adjId, reason: 'twice', idempotencyKey: `rev2-${f.shipmentId}` })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const reversed = await db.financialAdjustment.findUniqueOrThrow({ where: { id: revId } });
     expect(reversed.signedAmount.toFixed(0)).toBe('15000');
-    expect((await db.financialAdjustment.findUniqueOrThrow({ where: { id: adj.adjustmentId } })).signedAmount.toFixed(0)).toBe('-15000');
+    expect((await db.financialAdjustment.findUniqueOrThrow({ where: { id: adjId } })).signedAmount.toFixed(0)).toBe('-15000');
   });
 
   it('duplicate transfer references are blocked; wrong-courier allocation is refused; reconciliation reports unallocated money', async () => {

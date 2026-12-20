@@ -20,18 +20,36 @@ import { createApprovalRequestInTx } from './approvals';
 
 export type AllocationInput = { invoiceId: string; amount: string };
 
+/** Payment statuses that still count against the customer's balance (REVERSED does not). */
+export const ACTIVE_PAYMENT_STATUSES = ['RECORDED', 'REVERSAL_PENDING'] as const;
+
+/**
+ * Balance of the order's current ISSUED invoice. Credit notes (POSTED), allocations and courier COD collections are counted
+ * for the WHOLE order, not only the current revision: a note, allocation or collection made against an earlier revision
+ * still settles money the customer paid, and a later goods revision does not cancel it.
+ *
+ * open       = current grand total − POSTED credit notes − allocations of active payments − COD collected by the courier
+ * unapplied  = active payment amounts not allocated to any invoice (customer credit on this order)
+ * balance    = open − unapplied (what the customer still owes on this order; negative = credit owed to the customer)
+ */
 export async function openBalancesOfOrder(tx: Tx | typeof db, orderId: string) {
   const invoices = await tx.salesInvoice.findMany({ where: { orderId, status: 'ISSUED' }, orderBy: { revision: 'desc' }, take: 1 });
   const inv = invoices[0];
   if (!inv) return null;
-  const credits = await tx.creditNote.aggregate({ where: { salesInvoiceId: inv.id, status: 'POSTED' }, _sum: { amount: true } });
+  const credits = await tx.creditNote.aggregate({ where: { orderId, status: 'POSTED' }, _sum: { amount: true } });
   const allocs = await tx.paymentAllocation.aggregate({
-    where: { invoiceId: inv.id, payment: { status: { in: ['RECORDED', 'REVERSAL_PENDING'] } } },
+    where: { payment: { orderId, status: { in: [...ACTIVE_PAYMENT_STATUSES] } } },
     _sum: { amount: true },
   });
+  const received = await tx.customerPayment.aggregate({ where: { orderId, status: { in: [...ACTIVE_PAYMENT_STATUSES] } }, _sum: { amount: true } });
+  const shipment = await tx.courierShipment.findUnique({ where: { orderId }, select: { codCollected: true } });
   const credited = credits._sum.amount ?? new Prisma.Decimal(0);
   const paid = allocs._sum.amount ?? new Prisma.Decimal(0);
-  return { invoice: inv, credited, paid, open: inv.grandTotal.sub(credited).sub(paid) };
+  const receivedTotal = received._sum.amount ?? new Prisma.Decimal(0);
+  const codCollected = shipment?.codCollected ?? new Prisma.Decimal(0);
+  const unapplied = receivedTotal.sub(paid);
+  const open = inv.grandTotal.sub(credited).sub(paid).sub(codCollected);
+  return { invoice: inv, credited, paid, codCollected, unapplied, open, balance: open.sub(unapplied) };
 }
 
 async function nextPaymentNumber(tx: Tx): Promise<string> {
@@ -55,6 +73,11 @@ export async function recordPayment(
     const order = await tx.order.findUnique({ where: { id: input.orderId }, select: { id: true, customerId: true, status: true } });
     if (!order) throw errors.notFound('Order not found');
     if (order.status === 'CANCELLED') throw errors.conflict('A cancelled order takes no payments');
+    // The courier has already collected this order's money as COD. A customer payment on the same order would count it twice.
+    const shipment = await tx.courierShipment.findUnique({ where: { orderId: order.id }, select: { codCollected: true } });
+    if (shipment && shipment.codCollected !== null) {
+      throw errors.conflict('The courier has already collected COD on this order. Recording a customer payment as well would count the same money twice.');
+    }
 
     let allocated = new Prisma.Decimal(0);
     const seen = new Set<string>();
@@ -185,7 +208,10 @@ export async function orderBalance(orderId: string) {
     invoice: { id: b.invoice.id, invoiceNumber: b.invoice.invoiceNumber, grandTotal: b.invoice.grandTotal.toFixed(0) },
     credited: b.credited.toFixed(0),
     paid: b.paid.toFixed(0),
+    codCollected: b.codCollected.toFixed(0),
+    unapplied: b.unapplied.toFixed(0),
     open: b.open.toFixed(0),
+    balance: b.balance.toFixed(0),
     payments: payments.map((p) => ({ id: p.id, paymentNumber: p.paymentNumber, method: p.method, status: p.status, amount: p.amount.toFixed(0), receivedAt: p.receivedAt })),
   };
 }

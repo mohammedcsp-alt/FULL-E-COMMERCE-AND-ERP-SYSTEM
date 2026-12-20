@@ -1,3 +1,4 @@
+import { allocateBackorders } from '@/modules/sales/backorders';
 import { z } from 'zod';
 import { apiRoute, ok, readJson, type RouteContext } from '@/lib/api';
 import { db } from '@/lib/db';
@@ -18,6 +19,11 @@ export const POST = apiRoute<{ id: string }>(async (req, ctx: RouteContext<{ id:
   const actor = requirePermission(await getCurrentUser(), PERMISSIONS.INVENTORY_ADJUST);
   const { id } = await ctx.params;
   const body = await readJson(req, schema);
-  const result = await db.$transaction((tx) => adjustPhysical(tx, { skuId: id, ...body, actorId: actor.id }));
+  const result = await db.$transaction(async (tx) => {
+    const r = await adjustPhysical(tx, { skuId: id, ...body, actorId: actor.id });
+    // stock increased: offer it to open backorders in the same transaction (no-op when nothing is waiting)
+    if (r.after > r.before) await allocateBackorders(null, id, tx);
+    return r;
+  });
   return ok(requestId, result);
 });

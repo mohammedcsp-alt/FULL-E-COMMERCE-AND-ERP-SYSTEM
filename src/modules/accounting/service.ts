@@ -1,5 +1,5 @@
 import 'server-only';
-import { Prisma, type AdjustmentType, type RemittanceMethod, type SettlementMode } from '@prisma/client';
+import { Prisma, type AdjustmentType, type ApprovalRequest, type RemittanceMethod, type SettlementMode } from '@prisma/client';
 import { db, type Tx } from '@/lib/db';
 import { errors } from '@/lib/errors';
 import { writeAudit } from '@/lib/audit';
@@ -7,6 +7,7 @@ import { money, parseIqdAmount, toApiAmount, sumMoney } from '@/lib/money';
 import { PERMISSIONS } from '@/lib/rbac';
 import type { CurrentUser } from '@/lib/session';
 import { issueInvoiceRevision } from './shipments';
+import { createApprovalRequestInTx } from '@/modules/sales/approvals';
 import {
   computeShipmentFinancials,
   aggregateCourier,
@@ -122,10 +123,18 @@ export async function recordCollection(actor: CurrentUser, input: { shipmentId: 
   return db.$transaction(async (tx) => {
     const existingEvent = await tx.courierFinancialEvent.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
     if (existingEvent) return { replayed: true, shipmentId: existingEvent.shipmentId };
+    const owner = await tx.courierShipment.findUnique({ where: { id: input.shipmentId }, select: { orderId: true } });
+    if (!owner) throw errors.notFound('Shipment not found');
+    // Same order lock as sales recordPayment: a customer payment and a COD collection on one order cannot both pass.
+    await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${owner.orderId}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "courier_shipments" WHERE "id" = ${input.shipmentId}::uuid FOR UPDATE`;
     const s = await loadShipment(tx, input.shipmentId);
     if (s.codCollected !== null) throw errors.conflict('Collection is already confirmed. Use a COURIER_CORRECTION adjustment to change it.');
     if (s.deliveryStatus === 'RETURNED' || s.deliveryStatus === 'REJECTED') throw errors.conflict('Returned or rejected shipments have no collection');
+    const customerPaid = await tx.customerPayment.count({ where: { orderId: s.orderId, status: { in: ['RECORDED', 'REVERSAL_PENDING'] } } });
+    if (customerPaid > 0) {
+      throw errors.conflict('Customer payments are already recorded against this order. Collecting COD as well would count the same money twice; reverse the payment first.');
+    }
     const fee = s.settlementModeSnapshot === 'NET_DEDUCTION' ? s.courierFeeSnapshot : null;
     if (fee !== null && amount.lessThan(fee)) throw errors.validation('Collected amount is lower than the courier fee that is deducted from COD');
     await tx.courierShipment.update({
@@ -140,96 +149,178 @@ export async function recordCollection(actor: CurrentUser, input: { shipmentId: 
   });
 }
 
-/* ------------------------------------------------------------ adjustments (approved financial movements) */
+/* ------------------------------------------------------------ adjustments (maker–checker, audit F1) */
 
+/**
+ * Every financial adjustment and reversal is a maker–checker request (approval kind FINANCIAL_ADJUSTMENT). The proposer
+ * never writes the FinancialAdjustment row: the row is created only when a DIFFERENT user with FINANCE_ADJUSTMENT_APPROVE
+ * approves, so requestedById and approvedById are always two people (audit F1). The schema has no pending state for
+ * adjustments, so no row exists until approval.
+ */
+export type AdjustmentPayload =
+  | { op: 'CREATE'; shipmentId: string; type: AdjustmentType; signedAmount: string; reason: string; idempotencyKey: string }
+  | { op: 'REVERSE'; adjustmentId: string; reason: string; idempotencyKey: string };
+
+export type MakerCheckerResult = { status: 'PENDING_APPROVAL' | 'APPROVED'; approvalId: string; resultId: string | null; replayed: boolean };
+
+/** Proposer and approver must be different people. Enforced inside every apply transaction, not only in the UI. */
+function assertSeparateApprover(proposerId: string, approverId: string) {
+  if (proposerId === approverId) throw errors.forbidden('The proposer cannot approve their own financial change');
+}
+
+function resultOfRequest(req: { id: string; status: string; resultRef: string | null }, replayed: boolean): MakerCheckerResult {
+  if (req.status === 'REJECTED') throw errors.conflict('This request was rejected. Submit a new request with a new idempotency key.');
+  if (req.status === 'APPROVED') return { status: 'APPROVED', approvalId: req.id, resultId: req.resultRef, replayed };
+  return { status: 'PENDING_APPROVAL', approvalId: req.id, resultId: null, replayed };
+}
+
+/** Pre-checks for a new adjustment. Runs when requested (early feedback) and again at approval (state may have changed). */
+async function checkNewAdjustmentInTx(tx: Tx, shipmentId: string, type: AdjustmentType, signed: Prisma.Decimal) {
+  await tx.$queryRaw`SELECT "id" FROM "courier_shipments" WHERE "id" = ${shipmentId}::uuid FOR UPDATE`;
+  const f = await financialsFor(tx, shipmentId);
+  if (type === 'REJECTION_FULL') {
+    const prior = await tx.financialAdjustment.findFirst({ where: { shipmentId, type: 'REJECTION_FULL' } });
+    if (prior) throw errors.conflict('A full rejection is already recorded for this shipment');
+  }
+  if (NEGATIVE_TYPES.includes(type) && toBig(f.codExpected) + toBig(signed.toFixed(0)) < BigInt(0)) {
+    throw errors.validation('This adjustment would make expected COD negative');
+  }
+  if (DUE_SIDE_ADJUSTMENTS.includes(type as (typeof DUE_SIDE_ADJUSTMENTS)[number]) && f.codCollected === null) {
+    throw errors.conflict('Courier corrections need a confirmed collection first');
+  }
+  return f;
+}
+
+/** Proposes an adjustment. Returns PENDING_APPROVAL with the approval id; no money or invoice changes happen here. */
 export async function createAdjustment(
   actor: CurrentUser,
   input: { shipmentId: string; type: AdjustmentType; signedAmount: string; reason: string; idempotencyKey: string },
-) {
-  need(actor, PERMISSIONS.FINANCE_ADJUSTMENT_APPROVE);
+): Promise<MakerCheckerResult> {
+  need(actor, PERMISSIONS.FINANCE_ADJUSTMENT_CREATE);
   const magnitude = parseIqdAmount(input.signedAmount.replace(/^-/, ''));
   if (!magnitude) throw errors.validation('Amount must be a whole IQD value');
   const negative = input.signedAmount.trim().startsWith('-');
   if (magnitude.isZero()) throw errors.validation('Amount must not be zero');
   if (NEGATIVE_TYPES.includes(input.type) && !negative) throw errors.validation(`${input.type} must be entered as a negative amount`);
   const signed = negative ? magnitude.neg() : magnitude;
+  const reason = input.reason.trim();
+  const key = `fin-adj:${input.idempotencyKey}`;
 
   return db.$transaction(async (tx) => {
     const dup = await tx.financialAdjustment.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
-    if (dup) return { replayed: true, adjustmentId: dup.id };
-    await tx.$queryRaw`SELECT "id" FROM "courier_shipments" WHERE "id" = ${input.shipmentId}::uuid FOR UPDATE`;
-    const f = await financialsFor(tx, input.shipmentId);
-    if (input.type === 'REJECTION_FULL') {
-      const prior = await tx.financialAdjustment.findFirst({ where: { shipmentId: input.shipmentId, type: 'REJECTION_FULL' } });
-      if (prior) throw errors.conflict('A full rejection is already recorded for this shipment');
-    }
-    if (NEGATIVE_TYPES.includes(input.type) && toBig(f.codExpected) + toBig(signed.toFixed(0)) < BigInt(0)) {
-      throw errors.validation('This adjustment would make expected COD negative');
-    }
-    if (DUE_SIDE_ADJUSTMENTS.includes(input.type as (typeof DUE_SIDE_ADJUSTMENTS)[number]) && f.codCollected === null) {
-      throw errors.conflict('Courier corrections need a confirmed collection first');
-    }
-    const adj = await tx.financialAdjustment.create({
-      data: { shipmentId: input.shipmentId, type: input.type, signedAmount: signed, reason: input.reason.trim(), requestedById: actor.id, approvedById: actor.id, idempotencyKey: input.idempotencyKey },
+    if (dup) return { status: 'APPROVED' as const, approvalId: '', resultId: dup.id, replayed: true };
+    const existing = await tx.approvalRequest.findUnique({ where: { idempotencyKey: key } });
+    if (existing) return resultOfRequest(existing, true);
+    await checkNewAdjustmentInTx(tx, input.shipmentId, input.type, signed);
+    const req = await createApprovalRequestInTx(tx, {
+      kind: 'FINANCIAL_ADJUSTMENT',
+      subjectType: 'courier_shipment',
+      subjectId: input.shipmentId,
+      payload: { op: 'CREATE', shipmentId: input.shipmentId, type: input.type, signedAmount: signed.toFixed(0), reason, idempotencyKey: input.idempotencyKey },
+      reason,
+      makerId: actor.id,
+      idempotencyKey: key,
     });
-    if (GOODS_TYPES.includes(input.type)) {
-      const order = await tx.order.findUniqueOrThrow({ where: { id: f.shipment.orderId } });
-      const latest = await tx.salesInvoice.findFirst({ where: { orderId: order.id, status: 'ISSUED' }, orderBy: { revision: 'desc' } });
-      const newGoods = (latest?.goodsTotal ?? money(0)).add(signed);
-      if (newGoods.lessThan(0)) throw errors.validation('Goods value cannot become negative');
-      await issueInvoiceRevision(tx, {
-        orderId: order.id,
-        lines: (latest?.lines as Array<{ sku: string; title: string; unitPrice: string; qty: number; lineTotal: string }>) ?? [],
-        goodsTotal: newGoods,
-        customerDeliveryFee: latest?.customerDeliveryFee ?? money(0),
-        actorId: actor.id,
-        reason: `${input.type}: ${input.reason.trim()}`,
-      });
-    }
-    await writeAudit(tx, { actorId: actor.id, action: 'finance.adjustment', entityType: 'financial_adjustment', entityId: adj.id, after: { type: input.type, signed: signed.toFixed(0), shipmentId: input.shipmentId }, reason: input.reason });
-    return { replayed: false, adjustmentId: adj.id };
+    return { status: 'PENDING_APPROVAL' as const, approvalId: req.id, resultId: null, replayed: false };
   });
 }
 
-/** Reversal is a NEW opposite row linked by reversesId. The original row is never edited. */
-export async function reverseAdjustment(actor: CurrentUser, input: { adjustmentId: string; reason: string; idempotencyKey: string }) {
-  need(actor, PERMISSIONS.FINANCE_ADJUSTMENT_APPROVE);
+/** Proposes a reversal. Reversal is a NEW opposite row linked by reversesId, created only on approval. */
+export async function reverseAdjustment(actor: CurrentUser, input: { adjustmentId: string; reason: string; idempotencyKey: string }): Promise<MakerCheckerResult> {
+  need(actor, PERMISSIONS.FINANCE_ADJUSTMENT_CREATE);
+  const reason = input.reason.trim();
+  const key = `fin-adj-rev:${input.idempotencyKey}`;
   return db.$transaction(async (tx) => {
     const original = await tx.financialAdjustment.findUnique({ where: { id: input.adjustmentId } });
     if (!original) throw errors.notFound('Adjustment not found');
     const already = await tx.financialAdjustment.findFirst({ where: { reversesId: original.id } });
     if (already) throw errors.conflict('This adjustment was already reversed');
     if (original.reversesId) throw errors.conflict('A reversal cannot be reversed; create a new adjustment instead');
+    const existing = await tx.approvalRequest.findUnique({ where: { idempotencyKey: key } });
+    if (existing) return resultOfRequest(existing, true);
+    const pending = await tx.approvalRequest.findFirst({ where: { kind: 'FINANCIAL_ADJUSTMENT', subjectType: 'financial_adjustment', subjectId: original.id, status: 'PENDING' } });
+    if (pending) throw errors.conflict('A reversal of this adjustment is already awaiting approval');
     await tx.$queryRaw`SELECT "id" FROM "courier_shipments" WHERE "id" = ${original.shipmentId}::uuid FOR UPDATE`;
-    const reversal = await tx.financialAdjustment.create({
-      data: {
-        shipmentId: original.shipmentId,
-        type: original.type,
-        signedAmount: original.signedAmount.neg(),
-        reason: `REVERSAL of ${original.id}: ${input.reason.trim()}`,
-        requestedById: actor.id,
-        approvedById: actor.id,
-        reversesId: original.id,
-        idempotencyKey: input.idempotencyKey,
-      },
+    const req = await createApprovalRequestInTx(tx, {
+      kind: 'FINANCIAL_ADJUSTMENT',
+      subjectType: 'financial_adjustment',
+      subjectId: original.id,
+      payload: { op: 'REVERSE', adjustmentId: original.id, reason, idempotencyKey: input.idempotencyKey },
+      reason,
+      makerId: actor.id,
+      idempotencyKey: key,
     });
-    if (GOODS_TYPES.includes(original.type)) {
-      const shipment = await tx.courierShipment.findUniqueOrThrow({ where: { id: original.shipmentId } });
-      const latest = await tx.salesInvoice.findFirst({ where: { orderId: shipment.orderId }, orderBy: { revision: 'desc' } });
-      if (latest) {
-        await issueInvoiceRevision(tx, {
-          orderId: shipment.orderId,
-          lines: (latest.lines as Array<{ sku: string; title: string; unitPrice: string; qty: number; lineTotal: string }>) ?? [],
-          goodsTotal: latest.goodsTotal.add(original.signedAmount.neg()),
-          customerDeliveryFee: latest.customerDeliveryFee,
-          actorId: actor.id,
-          reason: `reversal of ${original.type}`,
-        });
-      }
-    }
-    await writeAudit(tx, { actorId: actor.id, action: 'finance.adjustment.reverse', entityType: 'financial_adjustment', entityId: reversal.id, after: { reverses: original.id }, reason: input.reason });
-    return { reversalId: reversal.id };
+    return { status: 'PENDING_APPROVAL' as const, approvalId: req.id, resultId: null, replayed: false };
   });
+}
+
+/** Effect of an approved FINANCIAL_ADJUSTMENT request. Called by the approval service inside the checker's transaction. */
+export async function applyFinancialAdjustmentRequestInTx(tx: Tx, req: ApprovalRequest, actor: CurrentUser): Promise<string> {
+  need(actor, PERMISSIONS.FINANCE_ADJUSTMENT_APPROVE);
+  assertSeparateApprover(req.makerId, actor.id);
+  const p = req.payload as unknown as AdjustmentPayload;
+  return p.op === 'REVERSE' ? applyReversalInTx(tx, req, actor, p) : applyCreateInTx(tx, req, actor, p);
+}
+
+async function applyCreateInTx(tx: Tx, req: ApprovalRequest, actor: CurrentUser, p: Extract<AdjustmentPayload, { op: 'CREATE' }>): Promise<string> {
+  const signed = new Prisma.Decimal(p.signedAmount);
+  const f = await checkNewAdjustmentInTx(tx, p.shipmentId, p.type, signed);
+  const adj = await tx.financialAdjustment.create({
+    data: { shipmentId: p.shipmentId, type: p.type, signedAmount: signed, reason: p.reason, requestedById: req.makerId, approvedById: actor.id, idempotencyKey: p.idempotencyKey },
+  });
+  if (GOODS_TYPES.includes(p.type)) {
+    const order = await tx.order.findUniqueOrThrow({ where: { id: f.shipment.orderId } });
+    const latest = await tx.salesInvoice.findFirst({ where: { orderId: order.id, status: 'ISSUED' }, orderBy: { revision: 'desc' } });
+    const newGoods = (latest?.goodsTotal ?? money(0)).add(signed);
+    if (newGoods.lessThan(0)) throw errors.validation('Goods value cannot become negative');
+    await issueInvoiceRevision(tx, {
+      orderId: order.id,
+      lines: (latest?.lines as Array<{ sku: string; title: string; unitPrice: string; qty: number; lineTotal: string }>) ?? [],
+      goodsTotal: newGoods,
+      customerDeliveryFee: latest?.customerDeliveryFee ?? money(0),
+      actorId: actor.id,
+      reason: `${p.type}: ${p.reason}`,
+    });
+  }
+  await writeAudit(tx, { actorId: actor.id, action: 'finance.adjustment', entityType: 'financial_adjustment', entityId: adj.id, after: { type: p.type, signed: signed.toFixed(0), shipmentId: p.shipmentId, requestedById: req.makerId, approvalId: req.id }, reason: p.reason });
+  return adj.id;
+}
+
+async function applyReversalInTx(tx: Tx, req: ApprovalRequest, actor: CurrentUser, p: Extract<AdjustmentPayload, { op: 'REVERSE' }>): Promise<string> {
+  const original = await tx.financialAdjustment.findUnique({ where: { id: p.adjustmentId } });
+  if (!original) throw errors.notFound('Adjustment not found');
+  const already = await tx.financialAdjustment.findFirst({ where: { reversesId: original.id } });
+  if (already) throw errors.conflict('This adjustment was already reversed');
+  if (original.reversesId) throw errors.conflict('A reversal cannot be reversed; create a new adjustment instead');
+  await tx.$queryRaw`SELECT "id" FROM "courier_shipments" WHERE "id" = ${original.shipmentId}::uuid FOR UPDATE`;
+  const reversal = await tx.financialAdjustment.create({
+    data: {
+      shipmentId: original.shipmentId,
+      type: original.type,
+      signedAmount: original.signedAmount.neg(),
+      reason: `REVERSAL of ${original.id}: ${p.reason}`,
+      requestedById: req.makerId,
+      approvedById: actor.id,
+      reversesId: original.id,
+      idempotencyKey: p.idempotencyKey,
+    },
+  });
+  if (GOODS_TYPES.includes(original.type)) {
+    const shipment = await tx.courierShipment.findUniqueOrThrow({ where: { id: original.shipmentId } });
+    const latest = await tx.salesInvoice.findFirst({ where: { orderId: shipment.orderId }, orderBy: { revision: 'desc' } });
+    if (latest) {
+      await issueInvoiceRevision(tx, {
+        orderId: shipment.orderId,
+        lines: (latest.lines as Array<{ sku: string; title: string; unitPrice: string; qty: number; lineTotal: string }>) ?? [],
+        goodsTotal: latest.goodsTotal.add(original.signedAmount.neg()),
+        customerDeliveryFee: latest.customerDeliveryFee,
+        actorId: actor.id,
+        reason: `reversal of ${original.type}`,
+      });
+    }
+  }
+  await writeAudit(tx, { actorId: actor.id, action: 'finance.adjustment.reverse', entityType: 'financial_adjustment', entityId: reversal.id, after: { reverses: original.id, requestedById: req.makerId, approvalId: req.id }, reason: p.reason });
+  return reversal.id;
 }
 
 /* ------------------------------------------------------------ remittances (transfers received) */
@@ -310,24 +401,60 @@ export async function voidAllocation(actor: CurrentUser, input: { allocationId: 
   });
 }
 
-/* ------------------------------------------------------------ fee payments (GROSS_REMITTANCE courier fees) */
+/* ------------------------------------------------------------ fee payments (COURIER_SETTLEMENT, maker–checker) */
 
-export async function recordFeePayment(actor: CurrentUser, input: { courierId: string; amount: string; paidAt: Date; reference: string; idempotencyKey: string }) {
+/**
+ * Paying a courier its fee is money leaving the company. It is always a maker–checker request (approval kind
+ * COURIER_SETTLEMENT); the payment row is written only when a different user with FINANCE_FEE_PAYMENT_RECORD approves.
+ * The docs define no amount threshold for this step, so the rule is "always" (see SALES_MAKER_CHECKER.md).
+ */
+export async function recordFeePayment(actor: CurrentUser, input: { courierId: string; amount: string; paidAt: Date; reference: string; idempotencyKey: string }): Promise<MakerCheckerResult> {
   need(actor, PERMISSIONS.FINANCE_FEE_PAYMENT_RECORD);
   const amount = parseIqdAmount(input.amount);
   if (!amount || amount.isZero()) throw errors.validation('Payment must be a positive whole IQD amount');
+  const reference = input.reference.trim();
+  const key = `courier-settlement:${input.idempotencyKey}`;
   return db.$transaction(async (tx) => {
     const dup = await tx.courierFeePayment.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
-    if (dup) return { replayed: true, paymentId: dup.id };
-    await tx.$queryRaw`SELECT "id" FROM "couriers" WHERE "id" = ${input.courierId}::uuid FOR UPDATE`;
-    const payable = await courierFeePayableTotal(tx, input.courierId);
-    const paid = (await tx.courierFeePayment.aggregate({ where: { courierId: input.courierId }, _sum: { amount: true } }))._sum.amount ?? new Prisma.Decimal(0);
-    const left = feeOutstandingFor(payable, paid.toFixed(0));
-    if (amount.greaterThan(left.toString())) throw errors.validation(`Payment exceeds the courier fee still payable (${left.toString()} IQD)`);
-    const p = await tx.courierFeePayment.create({ data: { courierId: input.courierId, amount, paidAt: input.paidAt, reference: input.reference.trim(), recordedById: actor.id, idempotencyKey: input.idempotencyKey } });
-    await writeAudit(tx, { actorId: actor.id, action: 'finance.fee_payment.record', entityType: 'courier_fee_payment', entityId: p.id, after: { courierId: input.courierId, amount: amount.toFixed(0) }, reason: input.reference });
-    return { replayed: false, paymentId: p.id };
+    if (dup) return { status: 'APPROVED' as const, approvalId: '', resultId: dup.id, replayed: true };
+    const existing = await tx.approvalRequest.findUnique({ where: { idempotencyKey: key } });
+    if (existing) return resultOfRequest(existing, true);
+    await checkFeePaymentInTx(tx, input.courierId, amount);
+    const req = await createApprovalRequestInTx(tx, {
+      kind: 'COURIER_SETTLEMENT',
+      subjectType: 'courier',
+      subjectId: input.courierId,
+      payload: { amount: amount.toFixed(0), paidAt: input.paidAt.toISOString(), reference, idempotencyKey: input.idempotencyKey },
+      reason: `Courier fee payment ${reference}`,
+      makerId: actor.id,
+      idempotencyKey: key,
+    });
+    return { status: 'PENDING_APPROVAL' as const, approvalId: req.id, resultId: null, replayed: false };
   });
+}
+
+async function checkFeePaymentInTx(tx: Tx, courierId: string, amount: Prisma.Decimal) {
+  await tx.$queryRaw`SELECT "id" FROM "couriers" WHERE "id" = ${courierId}::uuid FOR UPDATE`;
+  const payable = await courierFeePayableTotal(tx, courierId);
+  const paid = (await tx.courierFeePayment.aggregate({ where: { courierId }, _sum: { amount: true } }))._sum.amount ?? new Prisma.Decimal(0);
+  const left = feeOutstandingFor(payable, paid.toFixed(0));
+  if (amount.greaterThan(left.toString())) throw errors.validation(`Payment exceeds the courier fee still payable (${left.toString()} IQD)`);
+}
+
+/** Effect of an approved COURIER_SETTLEMENT request. Called by the approval service inside the checker's transaction. */
+export async function applyFeePaymentRequestInTx(tx: Tx, req: ApprovalRequest, actor: CurrentUser): Promise<string> {
+  need(actor, PERMISSIONS.FINANCE_FEE_PAYMENT_RECORD);
+  assertSeparateApprover(req.makerId, actor.id);
+  const p = req.payload as unknown as { amount: string; paidAt: string; reference: string; idempotencyKey: string };
+  const dup = await tx.courierFeePayment.findUnique({ where: { idempotencyKey: p.idempotencyKey } });
+  if (dup) return dup.id;
+  const amount = new Prisma.Decimal(p.amount);
+  await checkFeePaymentInTx(tx, req.subjectId, amount);
+  const payment = await tx.courierFeePayment.create({
+    data: { courierId: req.subjectId, amount, paidAt: new Date(p.paidAt), reference: p.reference, recordedById: actor.id, idempotencyKey: p.idempotencyKey },
+  });
+  await writeAudit(tx, { actorId: actor.id, action: 'finance.fee_payment.record', entityType: 'courier_fee_payment', entityId: payment.id, after: { courierId: req.subjectId, amount: amount.toFixed(0), requestedById: req.makerId, approvalId: req.id }, reason: p.reference });
+  return payment.id;
 }
 
 async function courierFeePayableTotal(tx: Tx, courierId: string): Promise<string> {

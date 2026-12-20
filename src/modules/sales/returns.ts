@@ -7,6 +7,7 @@ import { PERMISSIONS } from '@/lib/rbac';
 import type { CurrentUser } from '@/lib/session';
 import { lockBalances, syncAlerts } from '@/modules/inventory/inventory';
 import { createCreditNoteDraftInTx } from './credit-notes';
+import { allocateBackorders } from './backorders';
 
 /**
  * Sales Returns (V3.4, SAL-07, D-SAL-06).
@@ -183,6 +184,7 @@ export async function inspectReturn(actor: CurrentUser, id: string, decisions: I
       });
     }
     if (skuIds.length) await syncAlerts(tx, skuIds);
+    for (const skuId of skuIds) await allocateBackorders(null, skuId, tx);
 
     const after = await tx.salesReturnLine.findMany({ where: { returnId: id } });
     const allDone = after.every((l) => (l.receivedQty ?? 0) === 0 || l.disposition !== null);

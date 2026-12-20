@@ -185,7 +185,7 @@ export const SYSTEM_ROLES: Record<string, { nameAr: string; permissions: Permiss
     permissions: [
       'admin.access', 'finance.view', 'finance.remittance.record', 'finance.allocate', 'finance.fee_payment.record',
       'finance.adjustment.create', 'finance.adjustment.approve', 'finance.reconcile', 'invoice.issue', 'report.view', 'report.export', 'courier.manage',
-      'approval.decide', 'credit_note.view', 'credit_note.manage', 'return.view', 'return.approve', 'payment.view', 'payment.record', 'backorder.view', 'backorder.manage', 'backorder.prioritize', 'analytics.cost.view',
+      'approval.decide', 'credit_note.view', 'credit_note.manage', 'return.view', 'return.approve', 'payment.view', 'payment.record', 'analytics.cost.view',
     ],
   },
   CONTENT_EDITOR: { nameAr: 'محرر المحتوى', permissions: ['admin.access', 'content.edit', 'content.publish'] },

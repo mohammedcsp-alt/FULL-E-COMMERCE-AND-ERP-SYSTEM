@@ -7,6 +7,7 @@ export function AccountingNav({ locale, current }: { locale: Locale; current?: s
     { href: '/accounting', ar: 'لوحة الحسابات', en: 'Dashboard' },
     { href: '/accounting/couriers', ar: 'شركات التوصيل والاتفاقيات', en: 'Couriers & agreements' },
     { href: '/accounting/shipments', ar: 'الشحنات', en: 'Shipments' },
+    { href: '/accounting/shipping-balances', ar: 'أرصدة الشحن', en: 'Shipping balances' },
     { href: '/accounting/remittances', ar: 'التحويلات المستلمة', en: 'Transfers received' },
     { href: '/accounting/reconciliation', ar: 'المطابقة', en: 'Reconciliation' },
     { href: '/accounting/reports', ar: 'التقارير', en: 'Reports' },

@@ -10,7 +10,7 @@ const schema = z.object({ reason: z.string().trim().min(3).max(500) });
 
 /** Posts a reversing row. Posted financial rows are never edited (ACC-11). */
 export const POST = apiRoute<{ id: string }>(async (req, ctx: RouteContext<{ id: string }>, requestId) => {
-  const actor = requirePermission(await getCurrentUser(), PERMISSIONS.FINANCE_ADJUSTMENT_APPROVE);
+  const actor = requirePermission(await getCurrentUser(), PERMISSIONS.FINANCE_ADJUSTMENT_CREATE);
   const { id } = await ctx.params;
   const key = idempotencyKeyOf(req);
   const body = await readJson(req, schema);

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
+import type { CurrentUser } from '@/lib/session';
+import { decideApproval } from '@/modules/sales/approvals';
 import { createAdjustment, createAgreement, createCourier, customerDeliveryFees, courierStatement, reverseAdjustment } from '@/modules/accounting/service';
 import { createShipmentForHandover, nextInvoiceNumber } from '@/modules/accounting/shipments';
 import { markPrepPrinted } from '@/modules/fulfillment/service';
@@ -9,6 +11,12 @@ import { actorFor, createActiveCustomer, placeTestOrder, STAFF } from '../helper
 import { makeSku, uniq } from './req-helpers';
 
 const YESTERDAY = () => new Date(Date.now() - 24 * 3600 * 1000);
+
+/** The checker approves a pending request and gets back the id of the record it created. */
+async function approveBy(checker: CurrentUser, pending: { approvalId: string }): Promise<string> {
+  const r = await decideApproval(checker, { requestId: pending.approvalId, approve: true, reason: 'second person approves' });
+  return r.resultRef as string;
+}
 
 /** A fresh courier with a general (all governorates) agreement, so tests never share fee state. */
 async function freshCourier(serviceFee: string, mode: 'NET_DEDUCTION' | 'GROSS_REMITTANCE' = 'NET_DEDUCTION') {
@@ -144,16 +152,19 @@ describe('RETURN adjustment reduces and reversal restores expected COD (ACC-10)'
 
     const key = `ret-${randomUUID()}`;
     const created = await createAdjustment(accountant, { shipmentId: shipment.id, type: 'RETURN', signedAmount: '-5000', reason: 'customer returned one unit', idempotencyKey: key });
-    const adj = await db.financialAdjustment.findUniqueOrThrow({ where: { id: created.adjustmentId } });
+    expect(created.status).toBe('PENDING_APPROVAL');
+    const adjId = await approveBy(manager, created);
+    const adj = await db.financialAdjustment.findUniqueOrThrow({ where: { id: adjId } });
     expect(adj.type).toBe('RETURN');
     expect(adj.signedAmount.toFixed(0)).toBe('-5000');
     expect(adj.reason).toBe('customer returned one unit');
-    expect(adj.approvedById).toBe(accountant.id);
+    expect(adj.requestedById).toBe(accountant.id);
+    expect(adj.approvedById).toBe(manager.id);
 
     const reduced = (await courierStatement(courier.id, {})).shipments[0].codExpected;
     expect(reduced).toBe((Number(baseline) - 5000).toString());
 
-    await reverseAdjustment(accountant, { adjustmentId: adj.id, reason: 'return cancelled', idempotencyKey: `rev-${randomUUID()}` });
+    await approveBy(manager, await reverseAdjustment(accountant, { adjustmentId: adj.id, reason: 'return cancelled', idempotencyKey: `rev-${randomUUID()}` }));
     const restored = (await courierStatement(courier.id, {})).shipments[0].codExpected;
     expect(restored).toBe(baseline);
     await expect(reverseAdjustment(accountant, { adjustmentId: adj.id, reason: 'again', idempotencyKey: `rev2-${randomUUID()}` })).rejects.toMatchObject({ code: 'CONFLICT' });

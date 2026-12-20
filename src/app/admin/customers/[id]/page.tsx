@@ -53,6 +53,7 @@ export default async function AdminCustomerDetail({ params }: { params: Promise<
     <div className="ops ops-customer">
       <nav className="ops-back">
         <Link href="/admin/customers">← {L('العملاء', 'Customers')}</Link>
+        <Link href={`/admin/sales/customers/${u.id}/statement`}>{L('كشف حساب العميل', 'Customer statement')}</Link>
       </nav>
       <PageHeader
         title={u.customerProfile?.displayName ?? u.phone}

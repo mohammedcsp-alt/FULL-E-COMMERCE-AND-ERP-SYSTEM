@@ -14,7 +14,7 @@ const schema = z.object({
 
 /** Approved financial adjustment (rejections, returns, refunds, corrections). Negative values reduce the amount. */
 export const POST = apiRoute<{ id: string }>(async (req, ctx: RouteContext<{ id: string }>, requestId) => {
-  const actor = requirePermission(await getCurrentUser(), PERMISSIONS.FINANCE_ADJUSTMENT_APPROVE);
+  const actor = requirePermission(await getCurrentUser(), PERMISSIONS.FINANCE_ADJUSTMENT_CREATE);
   const { id } = await ctx.params;
   const key = idempotencyKeyOf(req);
   const body = await readJson(req, schema);

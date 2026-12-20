@@ -17,10 +17,10 @@ D-SAL-01 consolidate Sales under one group · D-SAL-02 quotations (7-day default
 | V34-05 | SAL-03 Quotations | PARTIAL | Commit `3dac060`. Model, numbering, state machine, 7-day validity, conversion with PRICE_CHANGED/STOCK_CHANGED revalidation, duplicate, print. 10 integration tests pass. Line discounts NOT implemented (see limitations). |
 | V34-06 | SAL-05 Delivery Notes | DONE | Commit `6cdb2f0`. Quantities only (no prices), capped to latest ISSUED invoice minus issued notes, order row lock, cancel with reason (releases quantity), print counter + audit. Permissions `delivery_note.view/manage` (ORDER_OPERATOR, PACKER, MANAGER). 6 integration tests pass. Notes do not gate handover (optional document). |
 | V34-07 | SAL-06 Invoice list, detail, print (A4/A5, ar/en) | DONE | List, detail, print (A4/A5, ar/en/bi) with printCount + audit. 6 integration tests pass. Invoice-issue permission enforcement (audit F2) still open. |
-| V34-08 | SAL-07 Returns lifecycle, physical receipt, inspection, restock | TODO | Not started. Audit F3: delivery statuses never written. Audit F1: adjustments self-approved. |
+| V34-08 | SAL-07 Returns lifecycle, physical receipt, inspection, restock | DONE | Commit `e5c50b4`. REQUESTED→APPROVED (second person)→RECEIVED→CLOSED. Restock only for GOOD lines, once per line (RETURN_RESTOCK movement). DAMAGED are scrapped. Credit note draft from received quantities (link unique). 7 integration tests pass. Known: receipt is one-shot per return (no partial receipts over time); credit-note link is a conditional update after drafting, so a concurrent second draft leaves an unlinked draft (see limitations). |
 | V34-09 | SAL-08 Credit notes | PARTIAL | Commit `eb45293`. Draft/submit/approve/post/reject, caps per line and per invoice, 8 integration tests pass. Missing: print view and customer statement integration. Not linked to returns yet (returns not built). |
-| V34-10 | SAL-09 Payments: manual cash, bank transfer, allocation, receipts | TODO | — |
-| V34-11 | SAL-10 Delivery records completion (outcomes) | TODO | Depends on V34-08. |
+| V34-10 | SAL-09 Payments: manual cash, bank transfer, allocation, receipts | DONE | Commit `797d89c`. Cash and bank transfer (reference required), allocation to ISSUED invoices capped at open balance, unallocated remainder as credit. Reversal is maker–checker (PAYMENT_REVERSAL): money counts until approved. 4 tests pass. Courier COD is not netted here (see limitations). |
+| V34-11 | SAL-10 Delivery records completion (outcomes) | DONE | Commit `e25c566`. Courier outcome recorded once from HANDED_OVER (DELIVERED_REPORTED / PARTIALLY_REJECTED / REJECTED / RETURNED). REJECTED now blocks COD collection like RETURNED. Moves no stock or money. 3 tests pass. Goods that come back go through a Sales Return. |
 | V34-12 | SAL-11 Shipping balances completion | TODO | Existing pages reused. |
 | V34-13 | SAL-12 Backorders | TODO | Needs allocation concurrency design. |
 | V34-14 | SAL-02 Analytics (KPIs, charts, export) | TODO | No chart library today; choose one. |
@@ -36,6 +36,10 @@ D-SAL-01 consolidate Sales under one group · D-SAL-02 quotations (7-day default
 4. Required documentation in `docs/v3.4-sales/` not yet written: APPROVED_SALES_DECISIONS, SALES_ARCHITECTURE, SALES_COMPLETION_MATRIX, SALES_WORKFLOWS, SALES_DATABASE_CHANGES, SALES_API_REFERENCE, SALES_PERMISSIONS_MATRIX, SALES_FINANCIAL_CONTROLS, SALES_ANALYTICS_DEFINITIONS, SALES_TEST_REPORT, SALES_VISUAL_REVIEW, SALES_KNOWN_LIMITATIONS, SALES_FINAL_DELIVERY_REPORT.
 
 ## Known limitations so far
+- Customer payments do not net courier COD collections; operators must not record the same money twice (COD comes from courier reports).
+- Customer statement is per order (no customer-level statement yet).
+- Returns: one-shot receipt per return; credit-note link is set after drafting (rare duplicate draft possible under concurrent requests).
+- The Prisma client is currently STALE: the `Order.receipts` relation rename was made after the last successful `prisma generate` (generate is blocked by a running B2B-STORE dev server holding the query-engine DLL). Regenerate before any new schema work.
 - Quotation line discounts are not implemented.
 - Delivery notes do not gate handover; they are optional dispatch documents.
 - Credit notes do not yet appear in a customer statement.

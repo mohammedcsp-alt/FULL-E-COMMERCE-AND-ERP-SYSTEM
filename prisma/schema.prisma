@@ -193,6 +193,8 @@ model User {
   approvalsChecked ApprovalRequest[]         @relation("approvalChecker")
   creditNotesFor   CreditNote[]              @relation("creditNoteCustomer")
   creditNotesMade  CreditNote[]              @relation("creditNoteCreator")
+  quotationsFor    Quotation[]              @relation("quotationCustomer")
+  quotationsMade   Quotation[]              @relation("quotationCreator")
 
   @@index([userType, status])
   @@map("users")
@@ -552,6 +554,7 @@ model Sku {
   orderItems      OrderItem[]
   favorites       Favorite[]
   recentViews     RecentView[]
+  quotationItems  QuotationItem[]
 
   @@index([categoryId])
   @@index([modelId])
@@ -798,6 +801,7 @@ model Order {
   invoices          SalesInvoice[]
   idempotencyRecord IdempotencyRecord?
   creditNotes       CreditNote[]
+  quotation         Quotation?   @relation("quotationOrder")
 
   @@index([customerId, submittedAt])
   @@index([status])
@@ -1363,4 +1367,66 @@ model CreditNote {
   @@index([salesInvoiceId, status])
   @@index([orderId, status])
   @@map("credit_notes")
+}
+
+// ---------------------------------------------------------------- V3.4 sales: quotations (SAL-03, D-SAL-02)
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+  CANCELLED
+}
+
+/** Price offer to a customer. Prices are historical snapshots; quotations never reserve or deduct stock or post money. */
+model Quotation {
+  id               String          @id @default(uuid()) @db.Uuid
+  quotationNumber  String          @unique @db.VarChar(40)
+  customerId       String          @db.Uuid
+  status           QuotationStatus @default(DRAFT)
+  currency         String          @default("IQD") @db.VarChar(3)
+  priceLevelCode   String          @db.VarChar(40)
+  subtotal         Decimal         @db.Decimal(18, 0)
+  validityDays     Int             @default(7)
+  validUntil       DateTime?       @db.Timestamptz(3)
+  notes            String?         @db.VarChar(500)
+  terms            String?         @db.VarChar(1000)
+  decisionNote     String?         @db.VarChar(500)
+  duplicatedFromId String?         @db.Uuid
+  convertedOrderId String?         @unique @db.Uuid
+  createdById      String          @db.Uuid
+  version          Int             @default(1)
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
+  sentAt           DateTime?       @db.Timestamptz(3)
+  respondedAt      DateTime?       @db.Timestamptz(3)
+
+  customer       User            @relation("quotationCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy      User            @relation("quotationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  convertedOrder Order?          @relation("quotationOrder", fields: [convertedOrderId], references: [id], onDelete: Restrict)
+  items          QuotationItem[]
+
+  @@index([customerId, status])
+  @@index([status, validUntil])
+  @@map("quotations")
+}
+
+model QuotationItem {
+  id            String  @id @default(uuid()) @db.Uuid
+  quotationId   String  @db.Uuid
+  skuId         String  @db.Uuid
+  skuSnapshot   String  @db.VarChar(64)
+  titleSnapshot String  @db.VarChar(300)
+  qty           Int
+  unitPrice     Decimal @db.Decimal(18, 0)
+  lineTotal     Decimal @db.Decimal(18, 0)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  sku       Sku       @relation(fields: [skuId], references: [id], onDelete: Restrict)
+
+  @@unique([quotationId, skuId])
+  @@map("quotation_items")
 }

@@ -23,7 +23,7 @@ const SALES_GROUP: NavGroup = {
   items: [
     { href: '/admin/customers', ar: 'العملاء', en: 'Customers', perm: PERMISSIONS.CUSTOMER_VIEW, counter: 'customersAwaitingApproval' },
     { href: '/admin/reports', ar: 'التحليلات', en: 'Sales Analytics', perm: PERMISSIONS.REPORT_VIEW },
-    { ar: 'عروض الأسعار', en: 'Quotations' },
+    { href: '/admin/sales/quotations', ar: 'عروض الأسعار', en: 'Quotations', perm: PERMISSIONS.QUOTATION_VIEW },
     { href: '/admin/orders', ar: 'أوامر البيع', en: 'Sales Orders', perm: PERMISSIONS.ORDER_VIEW, counter: 'salesOrdersRequiringAction' },
     { ar: 'إشعارات التسليم', en: 'Delivery Notes' },
     { href: '/admin/sales/invoices', ar: 'الفواتير', en: 'Sales Invoices', perm: PERMISSIONS.FINANCE_VIEW },

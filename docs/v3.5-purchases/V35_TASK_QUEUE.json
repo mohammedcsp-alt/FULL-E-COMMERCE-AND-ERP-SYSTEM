@@ -2,22 +2,128 @@
   "project": "B2B-STORE V3.5 Purchase Management",
   "checkpoint": "pre-v3.5-purchases",
   "updated": "2026-12-20",
-  "note": "Separate from MASTER_TASK_QUEUE.json so the V3.3 Stop hook is unaffected.",
+  "note": "Separate from MASTER_TASK_QUEUE.json so the V3.3 Stop hook is unaffected. Statuses reflect verified work only.",
   "tasks": [
-    { "id": "V35-00", "title": "Safety: checkpoint tag and pre-migration backup", "status": "done", "evidence": "tag pre-v3.5-purchases; storage/backups/pre-v3.5-purchases.dump" },
-    { "id": "V35-01", "title": "Schema and migration for purchasing foundation", "status": "done", "evidence": "migration 20261220210000_v35_purchasing_foundation; prisma validate; migrate status clean" },
-    { "id": "V35-02", "title": "Costing core (FX, landed cost allocation, MWAC)", "status": "done", "evidence": "tests/unit/purchasing-costing.test.ts 17/17" },
-    { "id": "V35-03", "title": "Full regression baseline after foundation", "status": "done", "evidence": "tsc exit 0; vitest 55 files / 430 tests passed" },
-    { "id": "V35-04", "title": "Permissions and ApprovalKind for purchasing (Maker-Checker)", "status": "pending", "dependsOn": ["V35-01"] },
-    { "id": "V35-05", "title": "Supplier service and API (PUR-01)", "status": "pending", "dependsOn": ["V35-01"] },
-    { "id": "V35-06", "title": "Purchase Order lifecycle incl. new SKU Pending Pricing and imports (PUR-05)", "status": "pending", "dependsOn": ["V35-04", "V35-05"] },
-    { "id": "V35-07", "title": "Goods receipt posting transaction (inventory, MWAC, cost history)", "status": "pending", "dependsOn": ["V35-02", "V35-06"] },
-    { "id": "V35-08", "title": "Reordering engine (PUR-02)", "status": "pending", "dependsOn": ["V35-05"] },
-    { "id": "V35-09", "title": "Purchase Requests and RFQs (PUR-03, PUR-04)", "status": "pending", "dependsOn": ["V35-06"] },
-    { "id": "V35-10", "title": "Supplier invoices, payments, returns, credit notes, statements (PUR-06)", "status": "pending", "dependsOn": ["V35-07"] },
-    { "id": "V35-11", "title": "Backorder availability notifications and allocation", "status": "pending", "dependsOn": ["V35-07"] },
-    { "id": "V35-12", "title": "Purchasing navigation group and six submodule pages (ar/en RTL/LTR)", "status": "pending", "dependsOn": ["V35-05", "V35-06", "V35-08", "V35-09", "V35-10"] },
-    { "id": "V35-13", "title": "Integration and E2E tests, responsive screenshots", "status": "pending", "dependsOn": ["V35-12"] },
-    { "id": "V35-14", "title": "Production build, launch verification, completion matrix", "status": "pending", "dependsOn": ["V35-13"] }
+    {
+      "id": "V35-00",
+      "title": "Safety: checkpoint tag and pre-migration backup",
+      "status": "done",
+      "evidence": "tag pre-v3.5-purchases; storage/backups/pre-v3.5-purchases.dump"
+    },
+    {
+      "id": "V35-01",
+      "title": "Schema and migration for purchasing foundation",
+      "status": "done",
+      "evidence": "migration 20261220210000_v35_purchasing_foundation; prisma validate; migrate status clean"
+    },
+    {
+      "id": "V35-02",
+      "title": "Costing core (FX, landed cost allocation, MWAC)",
+      "status": "done",
+      "evidence": "tests/unit/purchasing-costing.test.ts 17/17"
+    },
+    {
+      "id": "V35-03",
+      "title": "Full regression baseline after foundation",
+      "status": "done",
+      "evidence": "tsc exit 0; vitest 55 files / 430 tests passed"
+    },
+    {
+      "id": "V35-04",
+      "title": "Permissions and ApprovalKind for purchasing (Maker-Checker)",
+      "status": "in_progress",
+      "dependsOn": [
+        "V35-01"
+      ],
+      "evidence": "purchase.view/manage/approve permissions in rbac.ts; accountant view; rbac:sync applied to dev DB (73 permissions). Maker-Checker ApprovalKind for POs not yet added."
+    },
+    {
+      "id": "V35-05",
+      "title": "Supplier service and API (PUR-01)",
+      "status": "done",
+      "dependsOn": [
+        "V35-01"
+      ],
+      "evidence": "src/modules/purchasing/suppliers.ts; API /api/v1/purchasing/suppliers (+ /[id], /[id]/sku-links); pages /admin/purchasing/suppliers (list, new, detail); tests/integration/purchasing-suppliers.test.ts 8/8. Browser verification blocked (see V35_STATUS.md). Purchase history and statements not yet built."
+    },
+    {
+      "id": "V35-06",
+      "title": "Purchase Order lifecycle incl. new SKU Pending Pricing and imports (PUR-05)",
+      "status": "pending",
+      "dependsOn": [
+        "V35-04",
+        "V35-05"
+      ]
+    },
+    {
+      "id": "V35-07",
+      "title": "Goods receipt posting transaction (inventory, MWAC, cost history)",
+      "status": "pending",
+      "dependsOn": [
+        "V35-02",
+        "V35-06"
+      ]
+    },
+    {
+      "id": "V35-08",
+      "title": "Reordering engine (PUR-02)",
+      "status": "pending",
+      "dependsOn": [
+        "V35-05"
+      ]
+    },
+    {
+      "id": "V35-09",
+      "title": "Purchase Requests and RFQs (PUR-03, PUR-04)",
+      "status": "pending",
+      "dependsOn": [
+        "V35-06"
+      ]
+    },
+    {
+      "id": "V35-10",
+      "title": "Supplier invoices, payments, returns, credit notes, statements (PUR-06)",
+      "status": "pending",
+      "dependsOn": [
+        "V35-07"
+      ]
+    },
+    {
+      "id": "V35-11",
+      "title": "Backorder availability notifications and allocation",
+      "status": "pending",
+      "dependsOn": [
+        "V35-07"
+      ]
+    },
+    {
+      "id": "V35-12",
+      "title": "Purchasing navigation group and six submodule pages (ar/en RTL/LTR)",
+      "status": "in_progress",
+      "dependsOn": [
+        "V35-05",
+        "V35-06",
+        "V35-08",
+        "V35-09",
+        "V35-10"
+      ],
+      "evidence": "Purchases nav group with six entries in admin layout; only Suppliers is live, the other five render disabled as coming soon; no placeholder pages."
+    },
+    {
+      "id": "V35-13",
+      "title": "Integration and E2E tests, responsive screenshots",
+      "status": "pending",
+      "dependsOn": [
+        "V35-12"
+      ]
+    },
+    {
+      "id": "V35-14",
+      "title": "Production build, launch verification, completion matrix",
+      "status": "pending",
+      "dependsOn": [
+        "V35-13"
+      ]
+    }
   ]
 }

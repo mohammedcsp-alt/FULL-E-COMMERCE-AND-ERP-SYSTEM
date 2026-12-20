@@ -37,6 +37,24 @@ const SALES_GROUP: NavGroup = {
 };
 
 /**
+ * V3.5 Purchases group (approved order, reference screenshot). Only submodules with a built page link out; the rest
+ * are shown disabled as 'coming soon' until their page exists. Nothing here is a placeholder page.
+ */
+const PURCHASES_GROUP: NavGroup = {
+  key: 'purchases',
+  ar: 'المشتريات',
+  en: 'Purchases',
+  items: [
+    { href: '/admin/purchasing/suppliers', ar: 'الموردون', en: 'Suppliers', perm: PERMISSIONS.PURCHASE_VIEW },
+    { ar: 'إعادة الطلب', en: 'Reordering', perm: PERMISSIONS.PURCHASE_VIEW },
+    { ar: 'طلبات الشراء', en: 'Purchase Requests', perm: PERMISSIONS.PURCHASE_VIEW },
+    { ar: 'طلبات عروض الأسعار', en: 'Requests for Quotation', perm: PERMISSIONS.PURCHASE_VIEW },
+    { ar: 'أوامر الشراء', en: 'Purchase Orders', perm: PERMISSIONS.PURCHASE_VIEW },
+    { ar: 'فواتير الموردين', en: 'Supplier Invoices', perm: PERMISSIONS.PURCHASE_VIEW },
+  ],
+};
+
+/**
  * Administration navigation (AD-01), grouped by work area. Each link is shown only when the viewer holds the matching
  * permission (UI hint only; every page and API still enforces the permission). Groups with no visible link are hidden.
  * Groups are native <details> elements, so they collapse and expand without JavaScript.
@@ -98,7 +116,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const user = await getCurrentUser();
   if (!user || !user.permissions.has(PERMISSIONS.ADMIN_ACCESS)) return <>{children}</>;
   const label = localized(locale, 'قائمة الإدارة', 'Administration menu');
-  const groups = [SALES_GROUP, ...GROUPS]
+  const groups = [SALES_GROUP, PURCHASES_GROUP, ...GROUPS]
     .map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || user.permissions.has(i.perm)) }))
     .filter((g) => g.items.length > 0);
   const counters = await getSalesCounters(user.permissions);

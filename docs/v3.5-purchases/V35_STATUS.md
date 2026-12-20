@@ -40,3 +40,26 @@ Pre-migration backup: `storage/backups/pre-v3.5-purchases.dump` (gitignored).
 - Costing precision: `Prisma.Decimal` clone with 60 significant digits, half-up rounding to 4 dp.
 - Allocation: largest-remainder on 0.0001 units, deterministic by line id.
 - Cost history is append-only; sales profits are never recalculated (decision 17).
+
+## Increment 2 (2026-12-20): Suppliers and navigation
+
+### Done and verified
+| Item | Evidence |
+|---|---|
+| Supplier numbering via `supplier_seq` (migration `20261220220000_v35_supplier_sequence`) | applied to dev DB; migrate status clean |
+| Permissions `purchase.view`, `purchase.manage`, `purchase.approve`; accountant granted view | `src/lib/rbac.ts`; `rbac:sync` applied (73 permissions) |
+| Supplier service: create, update with before/after audit, list with search and filter, detail, SKU linking (upsert; inactive suppliers refused; unknown SKUs refused) | `src/modules/purchasing/suppliers.ts`; `tests/integration/purchasing-suppliers.test.ts` 8/8 |
+| API: `/api/v1/purchasing/suppliers` (GET, POST), `/[id]` (GET, PATCH), `/[id]/sku-links` (POST) | `src/app/api/v1/purchasing/suppliers/` |
+| Pages: suppliers list, new supplier, supplier detail with linked SKUs | `src/app/admin/purchasing/suppliers/` |
+| Client forms use the approved `api()` helper (static isolation test pins fetch call sites) | `src/app/admin/purchasing/_components/` |
+| Purchases navigation group (six entries, order per approval; Sales preserved); live link only for Suppliers | `src/app/admin/layout.tsx` |
+| Type check | `tsc --noEmit` exit 0 |
+| Full Vitest suite | run 1: 55 of 56 files passed, 2 failures in checkout and featured-products tests (pass when run alone); run 2: 56 files, 438 tests passed |
+
+### Not verified in this increment
+- **Browser verification is blocked.** The local dev manager password is not in `DEV-CREDENTIALS.local.md` (that file points elsewhere for it), and the OTP route is for registration or recovery, which would change account state. Anonymous checks only: `/admin/purchasing/suppliers` and `/admin` return 200 for the login prompt. Needed: the dev manager password, or permission to create a dedicated verification account in the dev database. A Playwright script is staged outside the repo at `%LOCALAPPDATA%\Temp\pur-verify\verify.cjs`.
+- Responsive screenshots at 1920, 1440, 1024, 768 and 390 px, and Arabic and English visual checks: not produced.
+- The two intermittent failures are not explained yet. Suspected shared-database state between test files; not confirmed.
+
+### Still pending (see V35_TASK_QUEUE.json)
+Reordering engine and dashboard; Purchase Requests; RFQs and quotation comparison; Purchase Orders (lifecycle, Maker–Checker, amendments, new SKUs with Pending Pricing, imports, barcode entry); goods receipt posting and inspection; supplier invoices, payments, returns and credit notes; backorder notifications and allocation; cost-change notifications; supplier statements and aging; E2E tests; production build; launch verification.

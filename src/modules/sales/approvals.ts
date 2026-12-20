@@ -23,7 +23,7 @@ type Effect = {
   reject: (tx: Tx, subjectId: string, actorId: string) => Promise<void>;
 };
 
-const EFFECTS: Record<ApprovalKind, Effect> = {
+const EFFECTS: Partial<Record<ApprovalKind, Effect>> = {
   CREDIT_NOTE_POST: {
     apply: (tx, subjectId, actorId) => postCreditNoteInTx(tx, subjectId, actorId),
     reject: (tx, subjectId) => rejectCreditNoteInTx(tx, subjectId),
@@ -62,6 +62,7 @@ export async function decideApproval(actor: CurrentUser, input: { requestId: str
     if (req.status !== 'PENDING') throw errors.conflict('This request has already been decided');
     if (req.makerId === actor.id) throw errors.forbidden('The maker cannot decide their own request');
     const effect = EFFECTS[req.kind];
+    if (!effect) throw errors.conflict('This approval type is not enabled for decisions yet');
     const now = new Date();
     if (!input.approve) {
       await effect.reject(tx, req.subjectId, actor.id);

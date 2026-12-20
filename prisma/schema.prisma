@@ -200,6 +200,8 @@ model User {
   salesReturnsApproved  SalesReturn[]       @relation("salesReturnApprover")
   paymentsRecorded      CustomerPayment[]  @relation("paymentRecorder")
   paymentsFrom          CustomerPayment[]  @relation("paymentCustomer")
+  backordersCreated     Backorder[]        @relation("backorderCreator")
+  backordersFor         Backorder[]        @relation("backorderCustomer")
 
   @@index([userType, status])
   @@map("users")
@@ -561,6 +563,7 @@ model Sku {
   recentViews     RecentView[]
   quotationItems  QuotationItem[]
   salesReturnLines SalesReturnLine[]
+  backorders       Backorder[]
 
   @@index([categoryId])
   @@index([modelId])
@@ -811,6 +814,7 @@ model Order {
   deliveryNotes     DeliveryNote[]
   salesReturns      SalesReturn[]
   receipts          CustomerPayment[]
+  backorders        Backorder[]
 
   @@index([customerId, submittedAt])
   @@index([status])
@@ -834,6 +838,7 @@ model OrderItem {
   sku   Sku   @relation(fields: [skuId], references: [id], onDelete: Restrict)
 
   pickLines PickLine[]
+  backorder Backorder?
 
   @@index([orderId])
   @@map("order_items")
@@ -1310,6 +1315,10 @@ model SalesInvoice {
 enum ApprovalKind {
   CREDIT_NOTE_POST
   PAYMENT_REVERSAL
+  FINANCIAL_ADJUSTMENT
+  COURIER_SETTLEMENT
+  DISCOUNT_OVERRIDE
+  INVOICE_VOID
 }
 
 enum ApprovalStatus {
@@ -1358,6 +1367,7 @@ model ApprovalRequest {
 model CreditNote {
   id                String           @id @default(uuid()) @db.Uuid
   creditNoteNumber  String           @unique @db.VarChar(40)
+  sourceKey         String?          @unique @db.VarChar(120)
   salesInvoiceId    String           @db.Uuid
   orderId           String           @db.Uuid
   customerId        String           @db.Uuid
@@ -1542,6 +1552,54 @@ model PaymentAllocation {
 
   @@index([invoiceId])
   @@map("payment_allocations")
+}
+
+// ---------------------------------------------------------------- V3.4 sales: backorders (SAL-12, D-SAL-03)
+
+enum BackorderStatus {
+  OPEN
+  PARTIALLY_ALLOCATED
+  ALLOCATED
+  FULFILLED
+  CANCELLED
+}
+
+/**
+ * Unavailable quantity of one order line (one backorder per order item). Quantities satisfy
+ * qtyAllocated + qtyFulfilled + qtyCancelled <= qtyRequested (enforced by a CHECK constraint in the migration).
+ * Stock is allocated only from available inventory, in the same transaction that updates the balance.
+ */
+model Backorder {
+  id               String          @id @default(uuid()) @db.Uuid
+  backorderNumber  String          @unique @db.VarChar(40)
+  orderItemId      String          @unique @db.Uuid
+  orderId          String          @db.Uuid
+  skuId            String          @db.Uuid
+  customerId       String          @db.Uuid
+  status           BackorderStatus @default(OPEN)
+  qtyRequested     Int
+  qtyAllocated     Int             @default(0)
+  qtyFulfilled     Int             @default(0)
+  qtyCancelled     Int             @default(0)
+  priority         Int             @default(0)
+  partialConsent   Boolean         @default(false)
+  consentedAt      DateTime?       @db.Timestamptz(3)
+  reason           String          @db.VarChar(500)
+  cancelReason     String?         @db.VarChar(500)
+  version          Int             @default(0)
+  createdById      String          @db.Uuid
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
+
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  sku       Sku       @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  customer  User      @relation("backorderCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy User      @relation("backorderCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([status, priority, createdAt])
+  @@index([skuId, status])
+  @@map("backorders")
 }
 
 // ---------------------------------------------------------------- V3.4 sales: quotations (SAL-03, D-SAL-02)

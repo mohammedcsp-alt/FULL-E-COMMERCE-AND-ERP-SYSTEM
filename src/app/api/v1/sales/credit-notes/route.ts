@@ -20,7 +20,8 @@ const createSchema = z.object({
 export const POST = apiRoute(async (req, _ctx, requestId) => {
   const actor = requirePermission(await getCurrentUser(), PERMISSIONS.CREDIT_NOTE_MANAGE);
   const body = await readJson(req, createSchema);
-  const note = await createCreditNoteDraft(actor, body);
+  const idem = req.headers.get('Idempotency-Key')?.trim();
+  const note = await createCreditNoteDraft(actor, { ...body, idempotencyKey: idem && idem.length <= 100 ? idem : undefined });
   return ok(requestId, { id: note.id, creditNoteNumber: note.creditNoteNumber, status: note.status }, { status: 201 });
 });
 

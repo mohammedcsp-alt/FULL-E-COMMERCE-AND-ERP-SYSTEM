@@ -77,33 +77,60 @@ async function nextCreditNoteNumber(tx: Tx): Promise<string> {
   return `CN-${new Date().getUTCFullYear()}-${String(rows[0].n).padStart(6, '0')}`;
 }
 
-export async function createCreditNoteDraft(actor: CurrentUser, input: { invoiceId: string; reason: string; lines: CreditLineInput[] }) {
+/**
+ * Creates a DRAFT inside the caller's transaction. `sourceKey` makes creation idempotent: a retry with the same key
+ * returns the existing note instead of creating a second one (enforced by the unique index on credit_notes.sourceKey).
+ * Callers that need to link the note elsewhere (returns) must call this inside the same transaction as that link.
+ */
+export async function createCreditNoteDraftInTx(
+  tx: Tx,
+  actor: CurrentUser,
+  input: { invoiceId: string; reason: string; lines: CreditLineInput[]; sourceKey?: string },
+) {
   if (!actor.permissions.has(PERMISSIONS.CREDIT_NOTE_MANAGE)) throw errors.forbidden();
   const reason = input.reason.trim();
   if (reason.length < 3) throw errors.validation('Give a reason (at least 3 characters)');
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "sales_invoices" WHERE "id" = ${input.invoiceId}::uuid FOR UPDATE`;
-    const inv = await tx.salesInvoice.findUnique({ where: { id: input.invoiceId } });
-    if (!inv) throw errors.notFound('Invoice not found');
-    const credited = await creditedSoFar(tx, inv.id);
-    const { total, stored } = checkLines(inv, input.lines, credited);
-    const note = await tx.creditNote.create({
-      data: {
-        creditNoteNumber: await nextCreditNoteNumber(tx),
-        salesInvoiceId: inv.id,
-        orderId: inv.orderId,
-        customerId: (await tx.order.findUniqueOrThrow({ where: { id: inv.orderId }, select: { customerId: true } })).customerId,
-        status: 'DRAFT',
-        currency: inv.currency,
-        amount: total,
-        reason,
-        lines: stored as unknown as Prisma.InputJsonValue,
-        createdById: actor.id,
-      },
-    });
-    await writeAudit(tx, { actorId: actor.id, action: 'credit_note.draft', entityType: 'credit_note', entityId: note.id, after: { invoiceId: inv.id, amount: total.toFixed(0) }, reason });
-    return note;
+  if (input.sourceKey) {
+    const existing = await tx.creditNote.findUnique({ where: { sourceKey: input.sourceKey } });
+    if (existing) return existing;
+  }
+  await tx.$queryRaw`SELECT "id" FROM "sales_invoices" WHERE "id" = ${input.invoiceId}::uuid FOR UPDATE`;
+  const inv = await tx.salesInvoice.findUnique({ where: { id: input.invoiceId } });
+  if (!inv) throw errors.notFound('Invoice not found');
+  const credited = await creditedSoFar(tx, inv.id);
+  const { total, stored } = checkLines(inv, input.lines, credited);
+  const note = await tx.creditNote.create({
+    data: {
+      creditNoteNumber: await nextCreditNoteNumber(tx),
+      sourceKey: input.sourceKey ?? null,
+      salesInvoiceId: inv.id,
+      orderId: inv.orderId,
+      customerId: (await tx.order.findUniqueOrThrow({ where: { id: inv.orderId }, select: { customerId: true } })).customerId,
+      status: 'DRAFT',
+      currency: inv.currency,
+      amount: total,
+      reason,
+      lines: stored as unknown as Prisma.InputJsonValue,
+      createdById: actor.id,
+    },
   });
+  await writeAudit(tx, { actorId: actor.id, action: 'credit_note.draft', entityType: 'credit_note', entityId: note.id, after: { invoiceId: inv.id, amount: total.toFixed(0) }, reason });
+  return note;
+}
+
+/** Standalone draft creation. `idempotencyKey` (from the request header) makes retries safe. */
+export async function createCreditNoteDraft(actor: CurrentUser, input: { invoiceId: string; reason: string; lines: CreditLineInput[]; idempotencyKey?: string }) {
+  const sourceKey = input.idempotencyKey ? `idem:${actor.id}:${input.idempotencyKey}`.slice(0, 120) : undefined;
+  try {
+    return await db.$transaction((tx) => createCreditNoteDraftInTx(tx, actor, { ...input, sourceKey }));
+  } catch (e) {
+    // Two parallel requests with the same key: the loser hits the unique index on sourceKey. Return the winner's note.
+    if (sourceKey && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      const existing = await db.creditNote.findUnique({ where: { sourceKey } });
+      if (existing) return existing;
+    }
+    throw e;
+  }
 }
 
 /** Submits a DRAFT for a second person's decision. Creates exactly one approval request per note. */

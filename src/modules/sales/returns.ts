@@ -6,7 +6,7 @@ import { writeAudit } from '@/lib/audit';
 import { PERMISSIONS } from '@/lib/rbac';
 import type { CurrentUser } from '@/lib/session';
 import { lockBalances, syncAlerts } from '@/modules/inventory/inventory';
-import { createCreditNoteDraft } from './credit-notes';
+import { createCreditNoteDraftInTx } from './credit-notes';
 
 /**
  * Sales Returns (V3.4, SAL-07, D-SAL-06).
@@ -195,29 +195,42 @@ export async function inspectReturn(actor: CurrentUser, id: string, decisions: I
   });
 }
 
-/** Drafts a credit note for the received quantities at the invoiced unit price. Posting still needs a second approver. */
+/**
+ * Drafts a credit note for the received quantities at the invoiced unit price. Posting still needs a second approver.
+ *
+ * Duplicate-draft defect fix: the return row is locked and the draft is created with sourceKey `return:<id>` in the SAME
+ * transaction that links it to the return. A concurrent or retried request either sees the existing link (and returns that
+ * note) or waits on the lock; the unique index on credit_notes.sourceKey and the unique creditNoteId on sales_returns make a
+ * second, orphaned draft impossible. Partial credits on the same invoice are unaffected (only the return source key is unique).
+ */
 export async function draftCreditNoteForReturn(actor: CurrentUser, id: string) {
   if (!actor.permissions.has(PERMISSIONS.CREDIT_NOTE_MANAGE)) throw errors.forbidden();
-  const r = await db.salesReturn.findUnique({ where: { id }, include: { lines: true } });
-  if (!r) throw errors.notFound('Return not found');
-  if (r.status !== 'RECEIVED' && r.status !== 'CLOSED') throw errors.conflict('A credit note can be drafted only after receipt');
-  if (r.creditNoteId) throw errors.conflict('This return already has a credit note');
-  const invoice = await db.salesInvoice.findUniqueOrThrow({ where: { id: r.invoiceId } });
-  const invLines = (invoice.lines as unknown as Array<{ sku: string; unitPrice: string; qty: number }>) ?? [];
-  const lines = r
-    .lines.filter((l) => (l.receivedQty ?? 0) > 0)
-    .map((l) => {
-      const src = invLines.find((x) => x.sku === l.sku)!;
-      const qty = l.receivedQty!;
-      return { sku: l.sku, qty, amount: new Prisma.Decimal(src.unitPrice).mul(qty).toFixed(0) };
+  return db.$transaction(async (tx) => {
+    const r = await lockReturn(tx, id);
+    if (r.creditNoteId) {
+      return tx.creditNote.findUniqueOrThrow({ where: { id: r.creditNoteId } });
+    }
+    if (r.status !== 'RECEIVED' && r.status !== 'CLOSED') throw errors.conflict('A credit note can be drafted only after receipt');
+    const invoice = await tx.salesInvoice.findUniqueOrThrow({ where: { id: r.invoiceId } });
+    const invLines = (invoice.lines as unknown as Array<{ sku: string; unitPrice: string; qty: number }>) ?? [];
+    const lines = r.lines
+      .filter((l) => (l.receivedQty ?? 0) > 0)
+      .map((l) => {
+        const src = invLines.find((x) => x.sku === l.sku)!;
+        const qty = l.receivedQty!;
+        return { sku: l.sku, qty, amount: new Prisma.Decimal(src.unitPrice).mul(qty).toFixed(0) };
+      });
+    if (lines.length === 0) throw errors.validation('Nothing was received, so there is nothing to credit');
+    const note = await createCreditNoteDraftInTx(tx, actor, {
+      invoiceId: r.invoiceId,
+      reason: `Return ${r.returnNumber}: ${r.reason}`.slice(0, 500),
+      lines,
+      sourceKey: `return:${r.id}`,
     });
-  if (lines.length === 0) throw errors.validation('Nothing was received, so there is nothing to credit');
-  const note = await createCreditNoteDraft(actor, { invoiceId: r.invoiceId, reason: `Return ${r.returnNumber}: ${r.reason}`.slice(0, 500), lines });
-  // Link once. Two concurrent drafts for one return are prevented only by this conditional update: the loser is refused.
-  const linked = await db.salesReturn.updateMany({ where: { id, creditNoteId: null }, data: { creditNoteId: note.id } });
-  if (linked.count !== 1) throw errors.conflict('This return was linked to a credit note by another request');
-  await db.$transaction((tx) => writeAudit(tx, { actorId: actor.id, action: 'sales_return.credit_note_drafted', entityType: 'sales_return', entityId: id, after: { creditNoteId: note.id } }));
-  return note;
+    await tx.salesReturn.update({ where: { id: r.id }, data: { creditNoteId: note.id } });
+    await writeAudit(tx, { actorId: actor.id, action: 'sales_return.credit_note_drafted', entityType: 'sales_return', entityId: id, after: { creditNoteId: note.id } });
+    return note;
+  });
 }
 
 export async function listReturns(input: { q: string; status: '' | (typeof ACTIVE_STATUSES)[number] | 'REJECTED' | 'CANCELLED'; page: number; pageSize: number }) {

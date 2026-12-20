@@ -112,7 +112,9 @@ describe('V3.4 sales returns (SAL-07, D-SAL-06)', () => {
     const note = await draftCreditNoteForReturn(f.manager, f.returnId);
     expect(note.status).toBe('DRAFT');
     expect(note.creditNoteNumber).toMatch(/^CN-/);
-    await expect(draftCreditNoteForReturn(f.manager, f.returnId)).rejects.toMatchObject({ code: 'CONFLICT' });
+    // a second call is idempotent: it returns the same note, never a second draft
+    const again = await draftCreditNoteForReturn(f.manager, f.returnId);
+    expect(again.id).toBe(note.id);
     const detail = await getReturn(f.returnId);
     expect(detail.creditNote?.id).toBe(note.id);
     const invAfter = await db.salesInvoice.findUniqueOrThrow({ where: { id: invBefore.id } });

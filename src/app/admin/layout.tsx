@@ -3,12 +3,13 @@ import type { ReactNode } from 'react';
 import { currentLocale, localized } from '@/lib/i18n';
 import { getCurrentUser } from '@/lib/session';
 import { PERMISSIONS } from '@/lib/rbac';
+import { getSalesCounters, type SalesCounterKey } from '@/modules/sales/counters';
 import './admin.css';
 
 export const dynamic = 'force-dynamic';
 
 /** `href` is omitted for submodules whose page is not built yet; those render disabled, never as a placeholder page. */
-type NavItem = { href?: string; ar: string; en: string; perm?: string };
+type NavItem = { href?: string; ar: string; en: string; perm?: string; counter?: SalesCounterKey };
 type NavGroup = { key: string; ar: string; en: string; items: NavItem[] };
 
 /**
@@ -20,12 +21,12 @@ const SALES_GROUP: NavGroup = {
   ar: 'المبيعات',
   en: 'Sales',
   items: [
-    { href: '/admin/customers', ar: 'العملاء', en: 'Customers', perm: PERMISSIONS.CUSTOMER_VIEW },
+    { href: '/admin/customers', ar: 'العملاء', en: 'Customers', perm: PERMISSIONS.CUSTOMER_VIEW, counter: 'customersAwaitingApproval' },
     { href: '/admin/reports', ar: 'التحليلات', en: 'Sales Analytics', perm: PERMISSIONS.REPORT_VIEW },
     { ar: 'عروض الأسعار', en: 'Quotations' },
-    { href: '/admin/orders', ar: 'أوامر البيع', en: 'Sales Orders', perm: PERMISSIONS.ORDER_VIEW },
+    { href: '/admin/orders', ar: 'أوامر البيع', en: 'Sales Orders', perm: PERMISSIONS.ORDER_VIEW, counter: 'salesOrdersRequiringAction' },
     { ar: 'إشعارات التسليم', en: 'Delivery Notes' },
-    { ar: 'الفواتير', en: 'Sales Invoices' },
+    { href: '/admin/sales/invoices', ar: 'الفواتير', en: 'Sales Invoices', perm: PERMISSIONS.FINANCE_VIEW },
     { ar: 'المرتجعات', en: 'Sales Returns' },
     { ar: 'الإشعارات الدائنة', en: 'Credit Notes' },
     { href: '/accounting/shipments', ar: 'مدفوعات العملاء', en: 'Customer Payments', perm: PERMISSIONS.FINANCE_VIEW },
@@ -100,6 +101,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const groups = [SALES_GROUP, ...GROUPS]
     .map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || user.permissions.has(i.perm)) }))
     .filter((g) => g.items.length > 0);
+  const counters = await getSalesCounters(user.permissions);
   return (
     <div className="admin-layout">
       <nav className="admin-nav" aria-label={label}>
@@ -113,7 +115,14 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               {g.items.map((i) => (
                 <li key={`${g.key}-${i.en}`}>
                   {i.href ? (
-                    <Link href={i.href}>{localized(locale, i.ar, i.en)}</Link>
+                    <Link href={i.href}>
+                      {localized(locale, i.ar, i.en)}
+                      {i.counter && counters[i.counter] ? (
+                        <span className="admin-nav-count" aria-label={localized(locale, 'بانتظار الإجراء', 'Needs action')}>
+                          {counters[i.counter]}
+                        </span>
+                      ) : null}
+                    </Link>
                   ) : (
                     <span className="admin-nav-disabled" aria-disabled="true">
                       {localized(locale, i.ar, i.en)}

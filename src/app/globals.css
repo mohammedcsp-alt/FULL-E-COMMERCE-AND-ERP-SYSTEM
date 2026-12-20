@@ -730,3 +730,6 @@ td.num, th.num { text-align: end; font-variant-numeric: tabular-nums; white-spac
   .auth-portals { grid-template-columns: minmax(0, 1fr); }
   .footer-bottom .container { flex-direction: column; }
 }
+
+/* V3.4: live "needs action" counters on Sales navigation items (counts are real rows; see src/modules/sales/counters.ts). */
+.admin-nav-count { display: inline-block; min-inline-size: 1.5em; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px; background: var(--c-danger, #c62828); color: #fff; font-size: 0.72rem; font-weight: 700; text-align: center; line-height: 1.5em; }

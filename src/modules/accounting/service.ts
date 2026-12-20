@@ -125,7 +125,7 @@ export async function recordCollection(actor: CurrentUser, input: { shipmentId: 
     await tx.$queryRaw`SELECT "id" FROM "courier_shipments" WHERE "id" = ${input.shipmentId}::uuid FOR UPDATE`;
     const s = await loadShipment(tx, input.shipmentId);
     if (s.codCollected !== null) throw errors.conflict('Collection is already confirmed. Use a COURIER_CORRECTION adjustment to change it.');
-    if (s.deliveryStatus === 'RETURNED') throw errors.conflict('Returned shipments have no collection');
+    if (s.deliveryStatus === 'RETURNED' || s.deliveryStatus === 'REJECTED') throw errors.conflict('Returned or rejected shipments have no collection');
     const fee = s.settlementModeSnapshot === 'NET_DEDUCTION' ? s.courierFeeSnapshot : null;
     if (fee !== null && amount.lessThan(fee)) throw errors.validation('Collected amount is lower than the courier fee that is deducted from COD');
     await tx.courierShipment.update({

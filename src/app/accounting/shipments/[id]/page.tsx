@@ -11,6 +11,7 @@ import { shipmentDetail } from '@/modules/accounting/views';
 import { AccountingNav } from '../../AccountingNav';
 import { AdjustmentForm } from './AdjustmentForm';
 import { CollectionForm } from './CollectionForm';
+import { OutcomeForm } from './OutcomeForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export default async function ShipmentDetailPage({ params }: { params: Promise<{
   const can = (p: string) => user.permissions.has(p);
   const isNet = s.settlementModeSnapshot === 'NET_DEDUCTION';
   const reversedIds = new Set(s.adjustments.map((a) => a.reversesId).filter((x): x is string => !!x));
-  const collectionOpen = f.codCollected === null && s.deliveryStatus !== 'RETURNED';
+  const collectionOpen = f.codCollected === null && s.deliveryStatus !== 'RETURNED' && s.deliveryStatus !== 'REJECTED';
 
   type Row = { label: string; value: string | null; note?: string };
   const groups: Array<{ title: string; tone: 'info' | 'warn' | 'ok'; rows: Row[] }> = [
@@ -99,6 +100,7 @@ export default async function ShipmentDetailPage({ params }: { params: Promise<{
           {s.codCollectedAt && <span className="muted">· {L('تأكيد التحصيل', 'Collection confirmed')} {fmtDateTime(s.codCollectedAt, locale)}</span>}
         </p>
         {s.trackingNote && <p>{L('ملاحظة التتبع:', 'Tracking note:')} <span dir="ltr">{s.trackingNote}</span></p>}
+        {s.deliveryStatus === 'HANDED_OVER' && can(PERMISSIONS.FULFILLMENT_HANDOVER) && <OutcomeForm shipmentId={s.id} locale={locale} />}
         <p className="field-help">
           {L('"سُلّم للشركة" ليس تأكيداً للتوصيل للعميل. حالة التوصيل تُحدَّث فقط من بيانات الشركة المسجلة.', '"Handed over to courier" does not confirm delivery to the customer.')}
         </p>

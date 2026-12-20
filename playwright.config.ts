@@ -41,6 +41,8 @@ export default defineConfig({
   projects: [
     { name: 'setup', testMatch: /auth.*\.setup\.ts/ },
     { name: 'api', testMatch: /api-.*\.spec\.ts/, dependencies: ['setup'] },
+    // V3.5 Purchase verification: each spec signs in its own TEST-ONLY account from the setup project.
+    { name: 'purchasing', testMatch: /purchase-.*\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     {
       name: 'desktop-arabic-rtl',
       testMatch: /ui-.*\.spec\.ts/,

@@ -8,7 +8,7 @@ import { getCurrentUser } from '@/lib/session';
 import { SupplierForm } from '../../_components/SupplierForm';
 import { SkuLinkForm } from '../../_components/SkuLinkForm';
 import { formLabels } from '../../_components/labels';
-import '../../../../css/operations.css';
+import '../../../css/operations.css';
 
 export const dynamic = 'force-dynamic';
 

@@ -199,6 +199,10 @@ describe('featured products API: auth, validation and visibility (V3.3 M-04, T-0
     await setSkuMerchandising(actor.id, visible.skuId, { featured: true, featuredOrder: 1 }, null);
     await setSkuMerchandising(actor.id, hidden.skuId, { featured: true, featuredOrder: 0 }, null);
     await db.sku.update({ where: { id: hidden.skuId }, data: { published: false } });
+    // Isolation: earlier tests leave featured SKUs in this test database. The listing is capped at 24 and ties on
+    // featuredOrder break by random SKU code, so the visible SKU could fall outside the window. Clear the featured flag
+    // on every other SKU here (test database only) so the assertion depends only on this test's own fixtures.
+    await db.sku.updateMany({ where: { featured: true, id: { notIn: [visible.skuId, hidden.skuId] } }, data: { featured: false } });
 
     const list = await listFeaturedSkus(PUBLIC_ANON, 24);
     const codes = list.map((s) => s.sku);

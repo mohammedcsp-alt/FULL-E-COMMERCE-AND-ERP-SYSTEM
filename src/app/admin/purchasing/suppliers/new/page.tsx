@@ -5,7 +5,7 @@ import { gatePage } from '@/app/admin/_lib/gate';
 import { SUPPLIER_CURRENCIES } from '@/modules/purchasing/suppliers';
 import { SupplierForm } from '../../_components/SupplierForm';
 import { formLabels } from '../../_components/labels';
-import '../../../../css/operations.css';
+import '../../../css/operations.css';
 
 export const dynamic = 'force-dynamic';
 

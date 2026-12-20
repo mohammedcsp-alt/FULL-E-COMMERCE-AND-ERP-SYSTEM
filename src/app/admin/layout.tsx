@@ -7,8 +7,33 @@ import './admin.css';
 
 export const dynamic = 'force-dynamic';
 
-type NavItem = { href: string; ar: string; en: string; perm?: string };
+/** `href` is omitted for submodules whose page is not built yet; those render disabled, never as a placeholder page. */
+type NavItem = { href?: string; ar: string; en: string; perm?: string };
 type NavGroup = { key: string; ar: string; en: string; items: NavItem[] };
+
+/**
+ * V3.4 Sales group (mandatory order from the reference screenshot). Entries link to the authoritative existing page
+ * for that submodule; submodules still under construction are disabled until their page exists.
+ */
+const SALES_GROUP: NavGroup = {
+  key: 'sales',
+  ar: 'المبيعات',
+  en: 'Sales',
+  items: [
+    { href: '/admin/customers', ar: 'العملاء', en: 'Customers', perm: PERMISSIONS.CUSTOMER_VIEW },
+    { href: '/admin/reports', ar: 'التحليلات', en: 'Sales Analytics', perm: PERMISSIONS.REPORT_VIEW },
+    { ar: 'عروض الأسعار', en: 'Quotations' },
+    { href: '/admin/orders', ar: 'أوامر البيع', en: 'Sales Orders', perm: PERMISSIONS.ORDER_VIEW },
+    { ar: 'إشعارات التسليم', en: 'Delivery Notes' },
+    { ar: 'الفواتير', en: 'Sales Invoices' },
+    { ar: 'المرتجعات', en: 'Sales Returns' },
+    { ar: 'الإشعارات الدائنة', en: 'Credit Notes' },
+    { href: '/accounting/shipments', ar: 'مدفوعات العملاء', en: 'Customer Payments', perm: PERMISSIONS.FINANCE_VIEW },
+    { href: '/accounting/shipments', ar: 'محاضر التسليم', en: 'Delivery Records', perm: PERMISSIONS.FINANCE_VIEW },
+    { href: '/accounting/couriers', ar: 'أرصدة الشحن', en: 'Shipping Balances', perm: PERMISSIONS.FINANCE_VIEW },
+    { ar: 'طلبات بانتظار التوريد', en: 'Backorders' },
+  ],
+};
 
 /**
  * Administration navigation (AD-01), grouped by work area. Each link is shown only when the viewer holds the matching
@@ -72,7 +97,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const user = await getCurrentUser();
   if (!user || !user.permissions.has(PERMISSIONS.ADMIN_ACCESS)) return <>{children}</>;
   const label = localized(locale, 'قائمة الإدارة', 'Administration menu');
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || user.permissions.has(i.perm)) })).filter((g) => g.items.length > 0);
+  const groups = [SALES_GROUP, ...GROUPS]
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || user.permissions.has(i.perm)) }))
+    .filter((g) => g.items.length > 0);
   return (
     <div className="admin-layout">
       <nav className="admin-nav" aria-label={label}>
@@ -84,8 +111,15 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             <summary>{localized(locale, g.ar, g.en)}</summary>
             <ul>
               {g.items.map((i) => (
-                <li key={i.href}>
-                  <Link href={i.href}>{localized(locale, i.ar, i.en)}</Link>
+                <li key={`${g.key}-${i.en}`}>
+                  {i.href ? (
+                    <Link href={i.href}>{localized(locale, i.ar, i.en)}</Link>
+                  ) : (
+                    <span className="admin-nav-disabled" aria-disabled="true">
+                      {localized(locale, i.ar, i.en)}
+                      <small>{localized(locale, 'قريباً', 'Coming soon')}</small>
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

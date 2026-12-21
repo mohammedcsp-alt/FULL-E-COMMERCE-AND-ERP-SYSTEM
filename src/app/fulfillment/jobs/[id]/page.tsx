@@ -331,6 +331,26 @@ export default async function FulfillmentJobPage({ params, searchParams }: { par
           <p className="field-help">{L('أضف طرداً واحداً على الأقل قبل إنهاء التعليب.', 'Add at least one parcel before finishing packing.')}</p>
         )}
 
+        {status === 'PACKED' && has(PERMISSIONS.FULFILLMENT_HANDOVER) && job.packages.length > 0 && (
+          <div className="stack">
+            <h3>{L('مسح الطرود قبل التسليم', 'Scan parcels before handover')}</h3>
+            <p className="field-help">
+              {L('مُسح ', 'Scanned ')}{job.packages.filter((p) => p.scannedAt).length} {L('من', 'of')} {job.packages.length}
+            </p>
+            {job.packages.some((p) => !p.scannedAt) && (
+              <Alert tone="warn">{L('لا يمكن التسليم قبل مسح كل الطرود. الطرود غير الممسوحة: ', 'Handover is blocked until every parcel is scanned. Not scanned: ')}{job.packages.filter((p) => !p.scannedAt).map((p) => p.packageNo).join(', ')}</Alert>
+            )}
+            <ApiForm
+              endpoint="/api/v1/fulfillment/parcels/scan"
+              successHref={`/fulfillment/jobs/${job.id}`}
+              submitLabel={L('تسجيل المسح', 'Record scan')}
+              busyLabel={L('جارٍ التسجيل…', 'Recording…')}
+              successMessage={L('تم تسجيل المسح.', 'Scan recorded.')}
+              fields={[{ name: 'code', label: L('رمز الطرد (PKG-…)', 'Parcel code (PKG-…)'), required: true, dir: 'ltr' }]}
+            />
+          </div>
+        )}
+
         {canHandover && (
           <div className="stack">
             <h3>{L('التسليم للشركة', 'Handover to courier')}</h3>

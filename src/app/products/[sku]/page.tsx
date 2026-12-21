@@ -92,6 +92,24 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
                 <dd>{item.brand.name}</dd>
               </>
             )}
+            {item.weightGrams != null && (
+              <>
+                <dt>{L('الوزن', 'Weight')}</dt>
+                <dd>{item.weightGrams} g</dd>
+              </>
+            )}
+            {item.dimensionsMm && (
+              <>
+                <dt>{L('الأبعاد (مم)', 'Dimensions (mm)')}</dt>
+                <dd dir="ltr">{[item.dimensionsMm.lengthMm, item.dimensionsMm.widthMm, item.dimensionsMm.heightMm].map((d) => d ?? '—').join(' × ')}</dd>
+              </>
+            )}
+            {item.tags.length > 0 && (
+              <>
+                <dt>{L('الوسوم', 'Tags')}</dt>
+                <dd>{item.tags.join('، ')}</dd>
+              </>
+            )}
             {cat && (
               <>
                 <dt>{L('الفئة', 'Category')}</dt>

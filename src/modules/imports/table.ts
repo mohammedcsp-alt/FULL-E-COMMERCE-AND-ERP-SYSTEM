@@ -11,6 +11,8 @@ import { errors } from '@/lib/errors';
 export const PRODUCT_COLUMNS = [
   'SKU', 'NAME_EN', 'NAME_AR', 'MODEL', 'BRAND', 'QUALITY', 'CATEGORY', 'PHYSICAL_STOCK', 'EXTRACTED_AT',
 ] as const;
+/** Optional product columns: a blank cell leaves the stored value unchanged. */
+export const PRODUCT_OPTIONAL_COLUMNS = ['WEIGHT_G', 'LENGTH_MM', 'WIDTH_MM', 'HEIGHT_MM', 'TAGS'] as const;
 export const PRICE_COLUMNS = ['SKU', 'PRICE_LEVEL', 'PRICE'] as const;
 export const CUSTOMER_ORDER_COLUMNS = ['SKU', 'QTY'] as const;
 
@@ -27,12 +29,17 @@ const ALIASES: Record<string, string> = {
   price_level: 'PRICE_LEVEL', 'level': 'PRICE_LEVEL', 'المستوى': 'PRICE_LEVEL', 'مستوى السعر': 'PRICE_LEVEL',
   price: 'PRICE', 'السعر': 'PRICE',
   qty: 'QTY', quantity: 'QTY', 'الكمية': 'QTY',
+  weight_g: 'WEIGHT_G', weight: 'WEIGHT_G', 'الوزن': 'WEIGHT_G',
+  length_mm: 'LENGTH_MM', length: 'LENGTH_MM', 'الطول': 'LENGTH_MM',
+  width_mm: 'WIDTH_MM', width: 'WIDTH_MM', 'العرض': 'WIDTH_MM',
+  height_mm: 'HEIGHT_MM', height: 'HEIGHT_MM', 'الارتفاع': 'HEIGHT_MM',
+  tags: 'TAGS', 'الوسوم': 'TAGS',
 };
 
 export function canonicalHeader(raw: string): string {
   const cleaned = raw.replace(/^﻿/, '').trim();
   const upper = cleaned.toUpperCase();
-  if (['SKU', 'NAME_EN', 'NAME_AR', 'MODEL', 'BRAND', 'QUALITY', 'CATEGORY', 'PHYSICAL_STOCK', 'EXTRACTED_AT', 'PRICE_LEVEL', 'PRICE', 'QTY'].includes(upper)) {
+  if (['SKU', 'NAME_EN', 'NAME_AR', 'MODEL', 'BRAND', 'QUALITY', 'CATEGORY', 'PHYSICAL_STOCK', 'EXTRACTED_AT', 'PRICE_LEVEL', 'PRICE', 'QTY', 'WEIGHT_G', 'LENGTH_MM', 'WIDTH_MM', 'HEIGHT_MM', 'TAGS'].includes(upper)) {
     return upper;
   }
   return ALIASES[cleaned.toLowerCase()] ?? ALIASES[cleaned] ?? cleaned.toUpperCase();

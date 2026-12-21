@@ -6,6 +6,7 @@ import { parseTable, missingColumns, type TableRow } from './table';
 import { checksumOf, saveBatchPreview, type RowIssue } from './batch';
 import { lockBalances, syncAlerts } from '@/modules/inventory/inventory';
 import { createStockAdjustRequestInTx } from '@/modules/inventory/stock-adjust';
+import { normalizeTags } from '@/modules/catalog/admin';
 import { getNumberSetting } from '@/lib/settings';
 import { PERMISSIONS } from '@/lib/rbac';
 
@@ -32,7 +33,11 @@ export type ProductItem = {
   modelName: string | null;
   qualityId: string | null;
   stock: number;
+  /** Optional physical data and tags. Only keys present in the file are written; blank cells change nothing. */
+  physical: PhysicalPatch;
 };
+
+export type PhysicalPatch = { weightGrams?: number; lengthMm?: number; widthMm?: number; heightMm?: number; tags?: string[] };
 
 const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{0,62}$/;
 const MAX_STOCK = 1_000_000;
@@ -120,6 +125,30 @@ export async function validateProductRows(client: Tx | typeof db, rows: TableRow
       if (!qualityId) issues.push({ rowNumber: rn, field: 'QUALITY', code: 'QUALITY_UNKNOWN', message: `Unknown quality "${qualityRaw}"` });
     }
 
+    const physical: PhysicalPatch = {};
+    const readOptionalInt = (col: string, max: number, key: 'weightGrams' | 'lengthMm' | 'widthMm' | 'heightMm') => {
+      const raw = (v[col] ?? '').trim();
+      if (!raw) return;
+      const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+      if (!Number.isInteger(n) || n < 1 || n > max) {
+        issues.push({ rowNumber: rn, field: col, code: 'PHYSICAL_INVALID', message: `${col} must be a whole number 1–${max}` });
+      } else {
+        physical[key] = n;
+      }
+    };
+    readOptionalInt('WEIGHT_G', 1_000_000, 'weightGrams');
+    readOptionalInt('LENGTH_MM', 100_000, 'lengthMm');
+    readOptionalInt('WIDTH_MM', 100_000, 'widthMm');
+    readOptionalInt('HEIGHT_MM', 100_000, 'heightMm');
+    const tagsRaw = (v.TAGS ?? '').trim();
+    if (tagsRaw) {
+      try {
+        physical.tags = normalizeTags(tagsRaw.split(/[;,]/).map((t) => t.trim()).filter(Boolean));
+      } catch (err) {
+        issues.push({ rowNumber: rn, field: 'TAGS', code: 'TAGS_INVALID', message: err instanceof Error ? err.message : 'Invalid tags' });
+      }
+    }
+
     if (hasExtractedCol && v.EXTRACTED_AT) {
       const t = new Date(v.EXTRACTED_AT);
       if (Number.isNaN(t.getTime()) || !/^\d{4}-\d{2}-\d{2}T/.test(v.EXTRACTED_AT)) {
@@ -140,6 +169,7 @@ export async function validateProductRows(client: Tx | typeof db, rows: TableRow
         modelName: (v.MODEL ?? '').trim() || null,
         qualityId,
         stock,
+        physical,
       });
     }
   }
@@ -239,9 +269,15 @@ export async function commitProductImport(input: CommitInput) {
         MODEL: it.modelName ?? '',
         QUALITY: it.qualityId ?? '',
         EXTRACTED_AT: stored.extractedAt ?? '',
+        // Optional physical data is re-serialized so commit validates exactly what the preview validated.
+        WEIGHT_G: it.physical?.weightGrams !== undefined ? String(it.physical.weightGrams) : '',
+        LENGTH_MM: it.physical?.lengthMm !== undefined ? String(it.physical.lengthMm) : '',
+        WIDTH_MM: it.physical?.widthMm !== undefined ? String(it.physical.widthMm) : '',
+        HEIGHT_MM: it.physical?.heightMm !== undefined ? String(it.physical.heightMm) : '',
+        TAGS: it.physical?.tags?.join(',') ?? '',
       },
     }));
-    const headers = ['SKU', 'NAME_EN', 'NAME_AR', 'CATEGORY', 'PHYSICAL_STOCK', 'BRAND', 'MODEL', 'QUALITY', 'EXTRACTED_AT'];
+    const headers = ['SKU', 'NAME_EN', 'NAME_AR', 'CATEGORY', 'PHYSICAL_STOCK', 'BRAND', 'MODEL', 'QUALITY', 'EXTRACTED_AT', 'WEIGHT_G', 'LENGTH_MM', 'WIDTH_MM', 'HEIGHT_MM', 'TAGS'];
     const outcome = await validateProductRows(tx, rows, headers.filter((h) => h !== 'EXTRACTED_AT' || stored.extractedAt));
 
     if (outcome.issues.length) {
@@ -305,10 +341,10 @@ export async function commitProductImport(input: CommitInput) {
       const sku = existing
         ? await tx.sku.update({
             where: { id: existing.id },
-            data: { categoryId: it.categoryId, brandId, modelId, qualityId: it.qualityId, nameEn: it.nameEn, nameAr: it.nameAr, deletedAt: null },
+            data: { categoryId: it.categoryId, brandId, modelId, qualityId: it.qualityId, nameEn: it.nameEn, nameAr: it.nameAr, deletedAt: null, ...it.physical },
           })
         : await tx.sku.create({
-            data: { sku: it.sku, categoryId: it.categoryId, brandId, modelId, qualityId: it.qualityId, nameEn: it.nameEn, nameAr: it.nameAr, published: false, active: true },
+            data: { sku: it.sku, categoryId: it.categoryId, brandId, modelId, qualityId: it.qualityId, nameEn: it.nameEn, nameAr: it.nameAr, published: false, active: true, ...it.physical },
           });
       touchedSkuIds.push(sku.id);
 

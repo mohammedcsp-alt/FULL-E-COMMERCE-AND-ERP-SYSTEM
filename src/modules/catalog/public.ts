@@ -78,6 +78,10 @@ export function projectSku(row: SkuRow, price?: { amount: string; currency: stri
       unit: a.definition.unit,
     })),
     availability: availableUnits > 0 ? 'AVAILABLE' : 'UNAVAILABLE',
+    // Physical data and tags are catalog information (shipping and search). Costs and stock levels are never projected.
+    weightGrams: row.weightGrams,
+    dimensionsMm: row.lengthMm || row.widthMm || row.heightMm ? { lengthMm: row.lengthMm, widthMm: row.widthMm, heightMm: row.heightMm } : null,
+    tags: row.tags,
   };
   return price ? { ...base, price } : base;
 }

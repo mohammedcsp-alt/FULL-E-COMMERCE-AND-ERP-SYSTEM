@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import type { CurrentUser } from '@/lib/session';
 import { decideApproval } from '@/modules/sales/approvals';
 import { actorFor, createActiveCustomer, createSkuFixture, placeTestOrder, skuRow, STAFF } from '../helpers/fixtures';
-import { assignJob, startPicking, submitPick, startChecking, submitCheck, resolveDiscrepancy, startPacking, addPackage, finishPacking, handOver } from '@/modules/fulfillment/service';
+import { assignJob, startPicking, submitPick, startChecking, submitCheck, resolveDiscrepancy, startPacking, addPackage, finishPacking, handOver, recordParcelScan } from '@/modules/fulfillment/service';
 import {
   recordCollection,
   createAdjustment,
@@ -72,6 +72,10 @@ async function fulfil(opts: { lines: Array<{ skuId: string; sku: string; qty: nu
   await startPacking(packer, job.id);
   await addPackage(packer, job.id, { weightGrams: 1200 });
   await finishPacking(packer, job.id);
+  // Handover needs every parcel scanned at the handover station first.
+  for (const p of await db.package.findMany({ where: { jobId: job.id }, orderBy: { packageNo: 'asc' } })) {
+    await recordParcelScan(packer, p.parcelBarcode!, '10.12.0.1');
+  }
   const result = await handOver(packer, job.id, { courierId: await courierId(opts.courier) });
   return { customer: c, order, jobId: job.id, shipmentId: result.shipmentId, picker, checker, packer };
 }

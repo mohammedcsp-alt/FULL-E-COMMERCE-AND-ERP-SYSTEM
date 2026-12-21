@@ -231,6 +231,7 @@ model User {
 
   stockAdjustmentsMade     StockAdjustment[] @relation("stockAdjustMaker")
   stockAdjustmentsChecked  StockAdjustment[] @relation("stockAdjustChecker")
+  parcelsScanned Package[] @relation("parcelScanner")
 }
 
 model CustomerProfile {
@@ -1177,9 +1178,13 @@ model Package {
   label        String   @db.VarChar(60)
   /** Scannable parcel code printed on the shipping label (PKG-XXXXXXXXXX). Unique. */
   parcelBarcode String? @unique @db.VarChar(32)
+  /** Set when the parcel is physically scanned at the handover station. Handover needs every parcel scanned. */
+  scannedAt    DateTime? @db.Timestamptz(3)
+  scannedById  String?   @db.Uuid
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   job FulfillmentJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  scannedBy User? @relation("parcelScanner", fields: [scannedById], references: [id], onDelete: Restrict)
 
   @@unique([jobId, packageNo])
   @@map("packages")

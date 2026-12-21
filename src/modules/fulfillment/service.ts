@@ -230,6 +230,32 @@ export async function scanParcel(actor: CurrentUser, rawCode: string) {
   return { parcelBarcode: pkg.parcelBarcode, packageNo: pkg.packageNo, label: pkg.label, weightGrams: pkg.weightGrams, trackingCode: pkg.trackingCode, job: pkg.job };
 }
 
+/**
+ * Physical scan of a parcel at the handover station. Only for a PACKED job. The job row is locked, so a scan and a
+ * handover cannot interleave. A repeat scan of the same parcel changes nothing and writes no event.
+ */
+export async function recordParcelScan(actor: CurrentUser, rawCode: string, ip: string | null) {
+  requirePerm(actor, PERMISSIONS.FULFILLMENT_HANDOVER);
+  const code = rawCode.trim().toUpperCase();
+  if (!/^PKG-[0-9A-F]{10}$/.test(code)) throw errors.validation("Parcel code format is PKG- followed by 10 hexadecimal characters");
+  return db.$transaction(async (tx) => {
+    const found = await tx.package.findUnique({ where: { parcelBarcode: code }, select: { id: true, jobId: true } });
+    if (!found) throw errors.notFound("No parcel with this code");
+    await tx.$queryRaw`SELECT "id" FROM "fulfillment_jobs" WHERE "id" = ${found.jobId}::uuid FOR UPDATE`;
+    const job = await loadJob(tx, found.jobId);
+    if (job.status !== "PACKED") throw errors.conflict(`Parcels can only be scanned for handover once packing is finished (current: ${job.status})`);
+    const pkg = job.packages.find((p) => p.id === found.id)!;
+    if (pkg.scannedAt) {
+      return { alreadyScanned: true, packageNo: pkg.packageNo, scannedCount: job.packages.filter((p) => p.scannedAt).length, total: job.packages.length };
+    }
+    await tx.package.update({ where: { id: pkg.id }, data: { scannedAt: new Date(), scannedById: actor.id } });
+    await event(tx, job.id, "PARCEL_SCANNED", actor.id, { packageNo: pkg.packageNo });
+    await writeAudit(tx, { actorId: actor.id, action: "fulfillment.parcel_scan", entityType: "fulfillment_job", entityId: job.id, after: { packageNo: pkg.packageNo }, ip });
+    const scannedCount = job.packages.filter((p) => p.scannedAt).length + 1;
+    return { alreadyScanned: false, packageNo: pkg.packageNo, scannedCount, total: job.packages.length };
+  });
+}
+
 export async function addPackage(actor: CurrentUser, jobId: string, input: { weightGrams?: number | null; trackingCode?: string | null }) {
   requirePerm(actor, PERMISSIONS.FULFILLMENT_PACK);
   return db.$transaction(async (tx) => {
@@ -266,6 +292,10 @@ export async function handOver(actor: CurrentUser, jobId: string, input: { couri
     await tx.$queryRaw`SELECT "id" FROM "fulfillment_jobs" WHERE "id" = ${jobId}::uuid FOR UPDATE`;
     const job = await loadJob(tx, jobId);
     if (job.status !== 'PACKED') throw errors.conflict(`Handover needs a PACKED job (current: ${job.status})`);
+    // Every registered parcel must be scanned first. There is no bypass: an unscanned parcel blocks the handover.
+    const unscanned = job.packages.filter((p) => !p.scannedAt).map((p) => p.packageNo);
+    if (job.packages.length === 0) throw errors.conflict('Handover needs at least one parcel');
+    if (unscanned.length > 0) throw errors.conflict(`Scan every parcel before handover. Not scanned: parcel ${unscanned.join(', ')}`, { unscanned });
 
     const order = await tx.order.findUniqueOrThrow({ where: { id: job.orderId }, include: { items: true } });
     const accepted = new Map<string, number>(); // skuId -> accepted qty

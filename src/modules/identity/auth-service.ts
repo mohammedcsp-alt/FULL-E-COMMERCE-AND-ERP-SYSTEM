@@ -12,6 +12,7 @@ import { normalizeIraqPhone } from './phone';
 import type { LoginPortal } from './schemas';
 import { deliverOtp, OTP_RULES, type OtpDelivery } from './otp';
 import { recordStatusChange } from './status';
+import { requireSignInCode } from './mfa';
 import type { OtpPurpose } from '@prisma/client';
 
 export const RECOVERY_PURPOSE: OtpPurpose = 'ACCESS_RECOVERY';
@@ -159,7 +160,7 @@ export async function confirmRegistrationPhone(input: { phone: string; code: str
 type AccountStatusLike = 'REGISTERED' | 'APPROVAL_PENDING' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED';
 
 /** Password login. Generic error for unknown users and wrong passwords (no enumeration). */
-export async function authenticate(input: { phone: string; password: string; ip: string; portal?: LoginPortal }) {
+export async function authenticate(input: { phone: string; password: string; ip: string; portal?: LoginPortal; totpCode?: string }) {
   const phone = normalizeIraqPhone(input.phone) ?? input.phone;
   await consumeRateLimit({ action: 'login_ip', subject: input.ip, limit: 10, windowSeconds: 900 });
   await consumeRateLimit({ action: 'login_account', subject: phone, limit: 5, windowSeconds: 900 });
@@ -183,6 +184,8 @@ export async function authenticate(input: { phone: string; password: string; ip:
     await writeAudit(db, { actorId: user.id, action: 'auth.portal_denied', entityType: 'user', entityId: user.id, ip: input.ip, after: { portal: 'customer' } });
     throw errors.forbidden('Staff accounts sign in through Admin Login.');
   }
+  // Staff with an active authenticator must also present a current, unused code.
+  await requireSignInCode(user, input.totpCode, input.ip);
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   return user;
 }

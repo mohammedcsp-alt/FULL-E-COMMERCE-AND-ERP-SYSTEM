@@ -174,6 +174,12 @@ model User {
   fullNameAr      String?       @db.VarChar(120)
   fullNameEn      String?       @db.VarChar(120)
   lastLoginAt     DateTime?     @db.Timestamptz(3)
+  /** Staff TOTP (MFA). Ciphertext is AES-256-GCM sealed with the user id as associated data. */
+  mfaSecretCiphertext Bytes?     @db.ByteA
+  mfaKeyVersion   Int?
+  mfaEnabledAt    DateTime?     @db.Timestamptz(3)
+  /** Last accepted TOTP time step; a code at or before this step is rejected (no replay). */
+  mfaLastStep     Int?
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
 
@@ -183,6 +189,8 @@ model User {
   otpChallenges    OtpChallenge[]
   statusHistory    AccountStatusHistory[]    @relation("statusSubject")
   priceAssignments CustomerPriceAssignment[] @relation("assignmentCustomer")
+  stockCountsOpened StockCount[]      @relation("stockCountOpener")
+  stockCountLinesCounted StockCountLine[] @relation("stockCountCounter")
   notifications    Notification[]
   addresses        Address[]
   cart             Cart?
@@ -576,6 +584,7 @@ model Sku {
   goodsReceiptLines GoodsReceiptLine[]
   costState        SkuCostState?
   costHistory      PurchaseCostHistory[]
+  stockCountLines  StockCountLine[]
 
   @@index([categoryId])
   @@index([modelId])
@@ -1138,6 +1147,8 @@ model Package {
   trackingCode String?  @db.VarChar(80)
   weightGrams  Int?
   label        String   @db.VarChar(60)
+  /** Scannable parcel code printed on the shipping label (PKG-XXXXXXXXXX). Unique. */
+  parcelBarcode String? @unique @db.VarChar(32)
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   job FulfillmentJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
@@ -1331,6 +1342,12 @@ enum ApprovalKind {
   COURIER_SETTLEMENT
   DISCOUNT_OVERRIDE
   INVOICE_VOID
+  STOCK_COUNT_ADJUST
+}
+
+enum StockCountStatus {
+  OPEN
+  CLOSED
 }
 
 enum ApprovalStatus {
@@ -1909,4 +1926,45 @@ model PurchaseCostHistory {
 
   @@index([skuId, occurredAt])
   @@map("purchase_cost_history")
+}
+
+/**
+ * Stock count session (cycle count). Expected quantity is snapshotted when the session opens. Lines are counted by
+ * someone other than the opener. Closing requires every line counted; variances go to one maker-checker approval
+ * (STOCK_COUNT_ADJUST) and are applied as deltas through adjustPhysical on approval.
+ */
+model StockCount {
+  id         String           @id @default(uuid()) @db.Uuid
+  code       String           @unique @db.VarChar(40)
+  status     StockCountStatus @default(OPEN)
+  note       String?          @db.VarChar(500)
+  openedById String           @db.Uuid
+  openedAt   DateTime         @default(now()) @db.Timestamptz(3)
+  closedById String?          @db.Uuid
+  closedAt   DateTime?        @db.Timestamptz(3)
+  approvalRequestId String?   @db.Uuid
+
+  opener User             @relation("stockCountOpener", fields: [openedById], references: [id], onDelete: Restrict)
+  lines  StockCountLine[]
+
+  @@index([status])
+  @@map("stock_counts")
+}
+
+model StockCountLine {
+  id           String    @id @default(uuid()) @db.Uuid
+  countId      String    @db.Uuid
+  skuId        String    @db.Uuid
+  expectedQty  Int
+  countedQty   Int?
+  countedById  String?   @db.Uuid
+  countedAt    DateTime? @db.Timestamptz(3)
+  adjustedAt   DateTime? @db.Timestamptz(3)
+
+  count     StockCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+  sku       Sku        @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  counter   User?      @relation("stockCountCounter", fields: [countedById], references: [id], onDelete: Restrict)
+
+  @@unique([countId, skuId])
+  @@map("stock_count_lines")
 }

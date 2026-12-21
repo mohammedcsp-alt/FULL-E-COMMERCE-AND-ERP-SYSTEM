@@ -23,7 +23,7 @@ export default async function AdminCatalog({ searchParams }: { searchParams: Pro
   const where = {
     deletedAt: null,
     ...(published ? { published: published === 'true' } : {}),
-    ...(q ? { OR: [{ sku: { contains: q.toUpperCase() } }, { nameEn: { contains: q, mode: 'insensitive' as const } }, { nameAr: { contains: q } }] } : {}),
+    ...(q ? { OR: [{ sku: { contains: q.toUpperCase() } }, { barcode: q }, { nameEn: { contains: q, mode: 'insensitive' as const } }, { nameAr: { contains: q } }] } : {}),
   };
   const [rows, total] = await Promise.all([
     db.sku.findMany({ where, orderBy: { sku: 'asc' }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, include: { category: true, inventory: true, images: { select: { id: true } } } }),
@@ -148,6 +148,7 @@ export default async function AdminCatalog({ searchParams }: { searchParams: Pro
               successHref="/admin/catalog"
               fields={[
                 { name: 'sku', label: L('رمز SKU', 'SKU code'), required: true, help: L('أحرف لاتينية وأرقام و . _ - فقط (يُحوَّل إلى أحرف كبيرة).', 'Latin letters, digits and . _ - only (stored uppercase).'), dir: 'ltr' },
+                { name: 'barcode', label: L('الباركود (اختياري)', 'Barcode (optional)'), help: L('فريد لكل منتج.', 'Unique per product.'), dir: 'ltr' },
                 { name: 'categoryId', label: L('الفئة', 'Category'), type: 'select', required: true, options: categoryOptions(tax.categories, g.locale) },
                 { name: 'brandId', label: L('العلامة التجارية', 'Brand'), type: 'select', options: tax.brands.map((b) => ({ value: b.id, label: b.name })) },
                 { name: 'modelId', label: L('الموديل', 'Model'), type: 'select', options: tax.models.map((m) => ({ value: m.id, label: m.name })) },

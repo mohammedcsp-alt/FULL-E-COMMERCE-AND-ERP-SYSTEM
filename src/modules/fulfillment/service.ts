@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import 'server-only';
 import type { FulfillmentStatus, Prisma } from '@prisma/client';
 import { db, type Tx } from '@/lib/db';
@@ -214,6 +215,21 @@ export async function startPacking(actor: CurrentUser, jobId: string) {
   return transition(actor, jobId, { perm: PERMISSIONS.FULFILLMENT_PACK, from: ['CHECKED'], to: 'PACKING', eventType: 'PACK_STARTED' });
 }
 
+/** Scannable parcel code: PKG- plus 10 random hex characters (40 bits). */
+export function newParcelBarcode(): string {
+  return 'PKG-' + randomBytes(5).toString('hex').toUpperCase();
+}
+
+/** Scan lookup for parcel labels. Returns the package and its job; never changes state. */
+export async function scanParcel(actor: CurrentUser, rawCode: string) {
+  requirePerm(actor, PERMISSIONS.FULFILLMENT_VIEW);
+  const code = rawCode.trim().toUpperCase();
+  if (!/^PKG-[0-9A-F]{10}$/.test(code)) throw errors.validation('Parcel code format is PKG- followed by 10 hexadecimal characters');
+  const pkg = await db.package.findUnique({ where: { parcelBarcode: code }, include: { job: { select: { id: true, prepDocumentNo: true, status: true, orderId: true } } } });
+  if (!pkg) throw errors.notFound('No parcel with this code');
+  return { parcelBarcode: pkg.parcelBarcode, packageNo: pkg.packageNo, label: pkg.label, weightGrams: pkg.weightGrams, trackingCode: pkg.trackingCode, job: pkg.job };
+}
+
 export async function addPackage(actor: CurrentUser, jobId: string, input: { weightGrams?: number | null; trackingCode?: string | null }) {
   requirePerm(actor, PERMISSIONS.FULFILLMENT_PACK);
   return db.$transaction(async (tx) => {
@@ -221,7 +237,7 @@ export async function addPackage(actor: CurrentUser, jobId: string, input: { wei
     if (job.status !== 'PACKING') throw errors.conflict('Packages can only be added while packing');
     const next = (job.packages.reduce((m, p) => Math.max(m, p.packageNo), 0)) + 1;
     const pkg = await tx.package.create({
-      data: { jobId, packageNo: next, label: `${job.prepDocumentNo}-P${next}`, weightGrams: input.weightGrams ?? null, trackingCode: input.trackingCode ?? null },
+      data: { jobId, packageNo: next, label: `${job.prepDocumentNo}-P${next}`, parcelBarcode: newParcelBarcode(), weightGrams: input.weightGrams ?? null, trackingCode: input.trackingCode ?? null },
     });
     await event(tx, jobId, 'PACKAGE_ADDED', actor.id, { packageNo: next });
     return pkg;

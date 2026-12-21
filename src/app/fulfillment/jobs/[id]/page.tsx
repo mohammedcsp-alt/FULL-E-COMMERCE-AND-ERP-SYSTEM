@@ -226,7 +226,7 @@ export default async function FulfillmentJobPage({ params, searchParams }: { par
                 {job.packages.map((p) => (
                   <tr key={p.id}>
                     <td>{p.packageNo}</td>
-                    <td dir="ltr">{p.label}</td>
+                    <td dir="ltr">{p.label}{p.parcelBarcode && (<> · <a href={`/fulfillment/labels/${p.parcelBarcode}`}>{L('الملصق', 'Label')}</a></>)}</td>
                     <td className="num">{p.weightGrams ?? '—'}</td>
                     <td dir="ltr">{p.trackingCode ?? '—'}</td>
                   </tr>

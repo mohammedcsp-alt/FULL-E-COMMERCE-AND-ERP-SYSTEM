@@ -68,6 +68,7 @@ const GROUPS: NavGroup[] = [
       { href: '/admin/orders', ar: 'الطلبات', en: 'Orders', perm: PERMISSIONS.ORDER_VIEW },
       { href: '/admin/reservations', ar: 'الحجوزات', en: 'Reservations', perm: PERMISSIONS.RESERVATION_VIEW },
       { href: '/admin/inventory', ar: 'المخزون', en: 'Inventory', perm: PERMISSIONS.INVENTORY_VIEW },
+      { href: '/admin/inventory/counts', ar: 'جرد المخزون', en: 'Stock counts', perm: PERMISSIONS.INVENTORY_VIEW },
       { href: '/admin/shipping', ar: 'الشحن', en: 'Shipping', perm: PERMISSIONS.SHIPPING_MANAGE },
     ],
   },

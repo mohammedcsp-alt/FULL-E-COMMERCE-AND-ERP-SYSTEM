@@ -15,7 +15,9 @@
     {
       "id": "P02-project-setup",
       "title": "New project folder, git history, isolated Postgres, local run",
-      "dependencies": ["P01-audit"],
+      "dependencies": [
+        "P01-audit"
+      ],
       "priority": 1,
       "status": "done",
       "acceptance": "Project created as sibling folder; originals untouched; isolated DB; typecheck, unit, integration and build green; dev server responds",
@@ -25,7 +27,9 @@
     {
       "id": "P03-db-migrations",
       "title": "Schema migration and isolation checks",
-      "dependencies": ["P02-project-setup"],
+      "dependencies": [
+        "P02-project-setup"
+      ],
       "priority": 1,
       "status": "partial",
       "acceptance": "Migrations apply cleanly to dev and test; migration status clean; restore verified on scratch DB",
@@ -35,7 +39,9 @@
     {
       "id": "P05-barcodes",
       "title": "Product barcodes (create, update, unique, search)",
-      "dependencies": ["P03-db-migrations"],
+      "dependencies": [
+        "P03-db-migrations"
+      ],
       "priority": 2,
       "status": "done",
       "acceptance": "Unique barcode per SKU; typed conflict on duplicate; audit recorded; search by barcode",
@@ -45,47 +51,60 @@
     {
       "id": "P05-barcode-ui",
       "title": "Barcode field in admin catalog form and SKU list",
-      "dependencies": ["P05-barcodes"],
+      "dependencies": [
+        "P05-barcodes"
+      ],
       "priority": 3,
-      "status": "todo",
+      "status": "done",
       "acceptance": "Admin can enter and see barcode in src/app/admin/catalog/[id]",
-      "verification_evidence": null,
+      "verification_evidence": "Barcode field in admin SKU editor and create form; admin search matches barcode (typecheck; covered by barcode service tests)",
       "blocker_reason": null
     },
     {
       "id": "P04-staff-mfa",
       "title": "Staff TOTP MFA (port from ERP platform/crypto/totp + identity policy)",
-      "dependencies": ["P02-project-setup"],
+      "dependencies": [
+        "P02-project-setup"
+      ],
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "acceptance": "Staff roles can enroll TOTP; login requires second factor for MFA-required users; tests for replay and invalid codes",
-      "verification_evidence": null,
-      "blocker_reason": null
+      "verification_evidence": "tests/unit/totp.test.ts (RFC 4226 vectors, replay, secret-box AAD) 6 pass; tests/integration/staff-mfa.test.ts 3 pass. Login accepts optional totpCode; /account/mfa setup, /api/v1/account/mfa/*; disable needs password+code.",
+      "blocker_reason": null,
+      "limitations": "Opt-in per staff account; not yet mandatory for all staff. Staff enrollment QR not rendered (key and otpauth URI shown)."
     },
     {
       "id": "P11-stock-counts",
       "title": "Stock counts and cycle counts with independent verification and discrepancy handling",
-      "dependencies": ["P03-db-migrations"],
+      "dependencies": [
+        "P03-db-migrations"
+      ],
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "acceptance": "Count session, independent counter, variance posted as maker-checker adjustment, no negative stock",
-      "verification_evidence": null,
-      "blocker_reason": null
+      "verification_evidence": "tests/integration/stock-counts.test.ts 5 pass (delta approval, independence, uncounted lines, maker-checker, concurrent approval once).",
+      "blocker_reason": null,
+      "limitations": "Single location (no warehouse model in this codebase). Direct /skus/[id]/inventory/adjust still exists without maker-checker (pre-existing); flagged for owner decision."
     },
     {
       "id": "P10-parcel-labels",
       "title": "Parcel barcodes and shipping labels for packed packages",
-      "dependencies": ["P05-barcodes"],
+      "dependencies": [
+        "P05-barcodes"
+      ],
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "acceptance": "Each package gets unique parcel barcode; label printable; scan verifies package",
-      "verification_evidence": null,
-      "blocker_reason": null
+      "verification_evidence": "Code128 encoder cross-checked bit-for-bit against jsbarcode (scratch); tests/unit/code128.test.ts 3 pass; tests/integration/parcel-labels.test.ts 3 pass; migration backfills existing packages.",
+      "blocker_reason": null,
+      "limitations": "Handover does not yet require scanning every parcel. Label printed via browser print (no PDF)."
     },
     {
       "id": "P09-purchasing-verify",
       "title": "Verify purchasing: requests, RFQs, supplier credit notes/payments, multi-currency",
-      "dependencies": ["P03-db-migrations"],
+      "dependencies": [
+        "P03-db-migrations"
+      ],
       "priority": 2,
       "status": "todo",
       "acceptance": "Each directive item confirmed in code and tested, or added",
@@ -95,7 +114,9 @@
     {
       "id": "P06-sku-dimensions-tags",
       "title": "SKU dimensions, weight and product tags",
-      "dependencies": ["P05-barcodes"],
+      "dependencies": [
+        "P05-barcodes"
+      ],
       "priority": 3,
       "status": "todo",
       "acceptance": "Fields stored, shown in admin, exposed to storefront; import supported",
@@ -105,7 +126,9 @@
     {
       "id": "P13-lint",
       "title": "Fix lint configuration so npm run lint is a real gate",
-      "dependencies": ["P02-project-setup"],
+      "dependencies": [
+        "P02-project-setup"
+      ],
       "priority": 3,
       "status": "todo",
       "acceptance": "npm run lint runs non-interactively and passes",
@@ -115,7 +138,9 @@
     {
       "id": "P13-e2e",
       "title": "Playwright E2E on isolated test server and DB",
-      "dependencies": ["P05-barcode-ui"],
+      "dependencies": [
+        "P05-barcode-ui"
+      ],
       "priority": 2,
       "status": "todo",
       "acceptance": "Full E2E suite passes on port 3310 against supplynest_unified_test",
@@ -125,7 +150,11 @@
     {
       "id": "P13-business-scenario",
       "title": "Mandatory integrated scenario (directive section 20, steps 1–20) as automated test",
-      "dependencies": ["P13-e2e", "P11-stock-counts", "P10-parcel-labels"],
+      "dependencies": [
+        "P13-e2e",
+        "P11-stock-counts",
+        "P10-parcel-labels"
+      ],
       "priority": 1,
       "status": "todo",
       "acceptance": "All 20 steps pass in one automated run with evidence",
@@ -135,7 +164,9 @@
     {
       "id": "P14-final-report",
       "title": "Final verification report and local launch",
-      "dependencies": ["P13-business-scenario"],
+      "dependencies": [
+        "P13-business-scenario"
+      ],
       "priority": 1,
       "status": "todo",
       "acceptance": "FINAL_VERIFICATION_REPORT.md with gate results (GATE 1–5) backed by evidence",

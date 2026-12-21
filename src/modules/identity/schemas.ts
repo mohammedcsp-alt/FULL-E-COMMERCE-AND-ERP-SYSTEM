@@ -30,6 +30,8 @@ export const loginSchema = z.object({
   phone: phoneSchema,
   password: z.string().min(1).max(128),
   portal: z.enum(LOGIN_PORTALS).optional(),
+  /** Staff authenticator code (6 digits). Optional for accounts without MFA; empty means none. */
+  totpCode: z.string().trim().max(6).optional(),
 });
 
 export const recoveryRequestSchema = z.object({ phone: phoneSchema });

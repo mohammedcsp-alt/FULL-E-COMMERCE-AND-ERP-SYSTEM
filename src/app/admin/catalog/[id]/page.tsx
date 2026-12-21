@@ -112,6 +112,7 @@ export default async function AdminSkuEditor({ params }: { params: Promise<{ id:
                 successMessage={L('تم الحفظ.', 'Saved.')}
                 fields={[
                   { name: 'categoryId', label: L('الفئة', 'Category'), type: 'select', required: true, options: categoryOptions(tax.categories, locale), defaultValue: sku.categoryId },
+                  { name: 'barcode', label: L('الباركود', 'Barcode'), nullable: true, help: L('فريد لكل منتج. اتركه فارغاً لإزالته.', 'Unique per product. Leave empty to clear.'), defaultValue: sku.barcode },
                   { name: 'brandId', label: L('العلامة التجارية', 'Brand'), type: 'select', nullable: true, options: tax.brands.map((b) => ({ value: b.id, label: b.name })), defaultValue: sku.brandId },
                   { name: 'modelId', label: L('الموديل', 'Model'), type: 'select', nullable: true, options: tax.models.map((m) => ({ value: m.id, label: m.name })), defaultValue: sku.modelId },
                   { name: 'qualityId', label: L('الجودة', 'Quality'), type: 'select', nullable: true, options: tax.qualities.map((q) => ({ value: q.id, label: isAr ? q.nameAr : q.nameEn })), defaultValue: sku.qualityId },

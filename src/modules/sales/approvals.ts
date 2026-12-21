@@ -9,6 +9,7 @@ import { postCreditNoteInTx, rejectCreditNoteInTx } from './credit-notes';
 import { rejectPaymentReversalInTx, reversePaymentInTx } from './payments';
 import { applyFeePaymentRequestInTx, applyFinancialAdjustmentRequestInTx } from '@/modules/accounting/service';
 import { applyDiscountOverrideInTx } from './discounts';
+import { applyStockCountInTx, rejectStockCountInTx } from '@/modules/inventory/counts';
 
 /**
  * Maker–checker (V3.4 D-SAL-10). Server-side rules:
@@ -19,7 +20,7 @@ import { applyDiscountOverrideInTx } from './discounts';
  * - Each effect re-checks the checker's own permission for the operation it performs (defence in depth).
  *
  * Enabled kinds: CREDIT_NOTE_POST, PAYMENT_REVERSAL, FINANCIAL_ADJUSTMENT (create and reverse), COURIER_SETTLEMENT
- * (courier fee payment), DISCOUNT_OVERRIDE. INVOICE_VOID is refused by design (see SALES_MAKER_CHECKER.md).
+ * (courier fee payment), DISCOUNT_OVERRIDE, STOCK_COUNT_ADJUST (stock count variances, applied as deltas). INVOICE_VOID is refused by design (see SALES_MAKER_CHECKER.md).
  */
 
 type Effect = {
@@ -53,6 +54,10 @@ const EFFECTS: Partial<Record<ApprovalKind, Effect>> = {
   DISCOUNT_OVERRIDE: {
     apply: (tx, req, actor) => applyDiscountOverrideInTx(tx, req, actor),
     reject: noopReject,
+  },
+  STOCK_COUNT_ADJUST: {
+    apply: (tx, req, actor) => applyStockCountInTx(tx, req, actor),
+    reject: (tx, req) => rejectStockCountInTx(tx, req),
   },
   // Invoices are never cancelled or edited (D-SAL-05). Corrections go through credit notes. Approval is refused.
   INVOICE_VOID: {

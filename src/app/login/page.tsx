@@ -62,6 +62,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                 fields={[
                   { name: 'phone', label: L('رقم الهاتف', 'Phone number'), type: 'tel', required: true, dir: 'ltr', autoComplete: 'tel', placeholder: '07XXXXXXXXX' },
                   { name: 'password', label: L('كلمة المرور', 'Password'), type: 'password', required: true, autoComplete: 'current-password' },
+                  { name: 'totpCode', label: L('رمز المصادقة (إذا كانت مفعّلة لحسابك)', 'Authenticator code (if enabled for your account)'), dir: 'ltr', autoComplete: 'one-time-code' },
                 ]}
               />
             </Card>

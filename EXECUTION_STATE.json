@@ -1,15 +1,14 @@
 {
   "project": "SupplyNest Unified ERP",
   "updated": "2026-12-21",
-  "lastCompletedTask": "P05-barcodes",
+  "lastCompletedTask": "P10-parcel-labels",
   "currentCommit": "see `git log -1` (checkpoint commit: 'Unified baseline: barcodes and verified state')",
-  "currentMigration": "20261221215103_sku_barcode",
+  "currentMigration": "20261221221026_parcel_barcodes",
   "activeWork": null,
   "lastVerified": {
     "typecheck": "exit 0",
-    "vitest": "57 files, 443 tests passed",
-    "build": "next build exit 0",
-    "devServer": "http://127.0.0.1:3300 (/, /catalog, /login, /api/health = 200)",
+    "vitest": "62 files, 463 tests passed (before final commit)",
+    "build": "not re-run this pass",
     "date": "2026-12-21"
   },
   "knownDefects": [
@@ -18,10 +17,18 @@
     "Dev server must be restarted after schema changes (Windows DLL lock on prisma generate)"
   ],
   "blocked": [],
-  "remainingTasks": ["P05-barcode-ui", "P04-staff-mfa", "P11-stock-counts", "P10-parcel-labels", "P09-purchasing-verify", "P06-sku-dimensions-tags", "P13-lint", "P13-e2e", "P13-business-scenario", "P14-final-report"],
-  "nextExecutableTask": "P05-barcode-ui",
+  "remainingTasks": [
+    "P06-sku-dimensions-tags",
+    "P09-purchasing-verify",
+    "P13-lint",
+    "P13-e2e",
+    "P13-business-scenario",
+    "P14-final-report"
+  ],
+  "nextExecutableTask": "P06-sku-dimensions-tags",
   "startupCommands": [
     "docker start unified-erp-pg",
     "cd SUPPLYNEST-UNIFIED-ERP && PORT=3300 npm run dev"
-  ]
+  ],
+  "realDataMigration": "DEFERRED (owner decision): migrate b2b_store_dev records only after unified app is completed, tested and manually accepted. Do not read/copy/modify/delete original records."
 }

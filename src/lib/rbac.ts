@@ -17,6 +17,8 @@ export const PERMISSIONS = {
   IMAGE_MANAGE: 'image.manage',
   INVENTORY_VIEW: 'inventory.view',
   INVENTORY_ADJUST: 'inventory.adjust',
+  INVENTORY_COUNT: 'inventory.count',
+  INVENTORY_COUNT_MANAGE: 'inventory.count.manage',
   IMPORT_PREVIEW: 'import.preview',
   IMPORT_COMMIT: 'import.commit',
   IMPORT_OVERRIDE_STALE: 'import.override_stale',
@@ -95,6 +97,8 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionCode, string> = {
   'image.manage': 'Upload and remove SKU images (max 10)',
   'inventory.view': 'View inventory balances and movements',
   'inventory.adjust': 'Manual inventory adjustments (recorded as movements)',
+  'inventory.count': 'Record counted quantities in stock count sessions (not the session opener)',
+  'inventory.count.manage': 'Open and close stock count sessions',
   'import.preview': 'Upload and preview imports',
   'import.commit': 'Commit validated imports',
   'import.override_stale': 'Approve committing a stale import file (manager)',
@@ -174,7 +178,7 @@ export const SYSTEM_ROLES: Record<string, { nameAr: string; permissions: Permiss
   },
   INVENTORY_OPERATOR: {
     nameAr: 'موظف مخزون',
-    permissions: ['admin.access', 'inventory.view', 'inventory.adjust', 'reservation.view', 'import.preview', 'catalog.view'],
+    permissions: ['admin.access', 'inventory.view', 'inventory.adjust', 'inventory.count', 'inventory.count.manage', 'reservation.view', 'import.preview', 'catalog.view'],
   },
   ORDER_OPERATOR: {
     nameAr: 'موظف طلبات',

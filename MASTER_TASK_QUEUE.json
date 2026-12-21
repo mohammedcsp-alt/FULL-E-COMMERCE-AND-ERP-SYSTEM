@@ -106,7 +106,7 @@
         "P03-db-migrations"
       ],
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "acceptance": "Each directive item confirmed in code and tested, or added",
       "verification_evidence": null,
       "blocker_reason": null
@@ -118,7 +118,7 @@
         "P05-barcodes"
       ],
       "priority": 3,
-      "status": "todo",
+      "status": "done",
       "acceptance": "Fields stored, shown in admin, exposed to storefront; import supported",
       "verification_evidence": null,
       "blocker_reason": null

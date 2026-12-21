@@ -1,31 +1,37 @@
 {
   "project": "SupplyNest Unified ERP",
   "updated": "2026-12-21",
-  "lastCompletedTask": "P10-parcel-labels",
-  "currentCommit": "see `git log -1` (checkpoint commit: 'Unified baseline: barcodes and verified state')",
-  "currentMigration": "20261221221026_parcel_barcodes",
+  "lastCompletedTask": "P09-purchasing-verify",
+  "currentCommit": "bb30308",
+  "currentMigration": "20261221221857_supplier_invoice_po_link",
   "activeWork": null,
   "lastVerified": {
     "typecheck": "exit 0",
-    "vitest": "62 files, 463 tests passed (before final commit)",
-    "build": "not re-run this pass",
+    "vitest": "64 files, 474 tests passed at bb30308",
+    "build": "not re-run since purchasing commit",
     "date": "2026-12-21"
   },
   "knownDefects": [
     "npm run lint broken (no eslint config; interactive prompt)",
     "Playwright E2E not re-run in this project",
-    "Dev server must be restarted after schema changes (Windows DLL lock on prisma generate)"
+    "Dev server must be restarted after schema changes (Windows DLL lock on prisma generate)",
+    "direct /skus/[id]/inventory/adjust route lacks maker-checker (pre-existing; owner decision flagged)",
+    "purchasing bills and orders UI has not been checked in a browser"
   ],
   "blocked": [],
   "remainingTasks": [
-    "P06-sku-dimensions-tags",
-    "P09-purchasing-verify",
     "P13-lint",
     "P13-e2e",
     "P13-business-scenario",
-    "P14-final-report"
+    "P14-final-report",
+    "purchase-requests-rfq-returns-credit-notes (not built)",
+    "storefront-display-of-sku-physical-fields (not built)",
+    "handover-scan-every-parcel (not built)",
+    "staff-mfa-mandatory-policy (opt-in only, owner decision)",
+    "final-production-build",
+    "local-launch-3300"
   ],
-  "nextExecutableTask": "P06-sku-dimensions-tags",
+  "nextExecutableTask": "P13-lint",
   "startupCommands": [
     "docker start unified-erp-pg",
     "cd SUPPLYNEST-UNIFIED-ERP && PORT=3300 npm run dev"

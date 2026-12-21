@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { db } from '@/lib/db';
 import { errors } from '@/lib/errors';
 import { viewerOf, canSeePrices } from '@/lib/session';
-import { registerCustomer, confirmRegistrationPhone, authenticate, verifyOtp, requestRecovery, completeRecovery, issueOtp } from '@/modules/identity/auth-service';
+import { registerCustomer, confirmRegistrationPhone, authenticate, verifyOtp, completeRecovery, issueOtp } from '@/modules/identity/auth-service';
 import { approveCustomer, suspendCustomer, reactivateCustomer, changePriceLevel } from '@/modules/identity/customer-service';
 import { listCatalog, getPublicSku, suggestCatalog } from '@/modules/catalog/public';
 import { createActiveCustomer, createSkuFixture, actorFor, STAFF, uniquePhone, freshIp } from '../helpers/fixtures';

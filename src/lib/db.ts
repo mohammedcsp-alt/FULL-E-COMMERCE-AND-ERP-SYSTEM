@@ -2,7 +2,6 @@ import 'server-only';
 import { Prisma, PrismaClient } from "@prisma/client";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __b2bPrisma: PrismaClient | undefined;
 }
 

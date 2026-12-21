@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { CUSTOMER_A, SKU_IN_STOCK, setLang, clearCartLine, langOf, placeOrderViaUi, managerApi } from './helpers';
+import { SKU_IN_STOCK, setLang, clearCartLine, langOf, placeOrderViaUi, managerApi } from './helpers';
 
 /**
  * Cancellation (customer request, manager approval releases stock once) and reorder

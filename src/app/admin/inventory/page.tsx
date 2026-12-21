@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { PageHeader, Badge, EmptyState, Pagination } from '@/components/ui';
+import { PageHeader, Badge, Pagination } from '@/components/ui';
 import { formatDateTime } from '@/lib/time';
 import { PERMISSIONS } from '@/lib/rbac';
 import { db } from '@/lib/db';

@@ -6,6 +6,7 @@
  * Refuses to run when NODE_ENV=production. Safe to re-run.
  */
 import { PrismaClient, AttributeType, SettlementMode } from '@prisma/client';
+import { writeFileSync } from 'node:fs';
 import { hashPassword } from '../../src/lib/passwords';
 import { PERMISSION_DESCRIPTIONS, SYSTEM_ROLES, PERMISSIONS, type PermissionCode } from '../../src/lib/rbac';
 
@@ -356,7 +357,7 @@ async function main() {
     '',
   ].join('\n');
   if (shouldWriteCredentialSheet(process.env.DATABASE_URL)) {
-    require('node:fs').writeFileSync('DEV-CREDENTIALS.local.md', sheet, { encoding: 'utf8' });
+    writeFileSync('DEV-CREDENTIALS.local.md', sheet, { encoding: 'utf8' });
     console.log('[seed] wrote DEV-CREDENTIALS.local.md (gitignored)');
   } else {
     console.log('[seed] credential sheet not written (target is not the development database)');

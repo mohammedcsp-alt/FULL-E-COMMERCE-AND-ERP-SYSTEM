@@ -119,7 +119,7 @@ export function allocateExpense(
     const floorUnits = exact.toDecimalPlaces(0, Dec.ROUND_DOWN);
     return { id: line.id, floorUnits, frac: exact.sub(floorUnits) };
   });
-  let remaining = totalUnits.sub(rows.reduce((a, r) => a.add(r.floorUnits), new Dec(0))).toNumber();
+  const remaining = totalUnits.sub(rows.reduce((a, r) => a.add(r.floorUnits), new Dec(0))).toNumber();
   const order = [...rows].sort((a, b) => (b.frac.cmp(a.frac) !== 0 ? b.frac.cmp(a.frac) : a.id.localeCompare(b.id)));
   const bump = new Set<string>();
   for (let i = 0; i < remaining; i++) bump.add(order[i % order.length].id);

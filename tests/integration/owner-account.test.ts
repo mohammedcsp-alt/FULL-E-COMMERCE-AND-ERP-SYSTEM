@@ -11,7 +11,7 @@ import { freshIp, uniquePhone } from '../helpers/fixtures';
  * signed-in password change. The owner setting is cleared before and after this file (test database only).
  */
 const OWNER_PASSWORD = 'Owner-Pass-2026a';
-let createdIds: string[] = [];
+const createdIds: string[] = [];
 
 beforeAll(async () => {
   await db.systemSetting.deleteMany({ where: { key: OWNER_SETTING_KEY } });

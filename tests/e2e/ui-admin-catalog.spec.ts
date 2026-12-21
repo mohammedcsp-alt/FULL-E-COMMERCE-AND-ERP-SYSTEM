@@ -27,7 +27,7 @@ function labelsOf(lang: Lang) {
 }
 
 test.describe('admin catalog', () => {
-  test('creates a SKU through the form and finds it in the list', async ({ page, baseURL }, info) => {
+  test('creates a SKU through the form and finds it in the list', async ({ page }, info) => {
     test.setTimeout(120_000);
     const lang = langOf(info.project.name);
     const t = labelsOf(lang);

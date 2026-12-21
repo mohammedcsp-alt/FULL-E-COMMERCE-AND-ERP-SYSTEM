@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
 import { previewProductImport, commitProductImport } from '@/modules/imports/products-import';
 import { previewPriceImport, commitPriceImport } from '@/modules/imports/prices-import';
-import { reserveLines } from '@/modules/inventory/inventory';
 import { actorFor, createActiveCustomer, createSkuFixture, skuRow, STAFF } from '../helpers/fixtures';
 import { PERMISSIONS } from '@/lib/rbac';
 

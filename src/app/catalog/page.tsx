@@ -6,14 +6,14 @@ import { listCatalog, categoryTree } from '@/modules/catalog/public';
 import { catalogFacets } from '@/modules/catalog/facets';
 import { db } from '@/lib/db';
 import { formatIqd } from '@/lib/money';
-import { Alert, PageHeader } from '@/components/ui';
+import { Alert } from '@/components/ui';
 import { ProductCard, availabilityLabel, cardAttrs, type CardItem } from '@/components/storefront/ProductCard';
 import { ProductRow } from '@/components/storefront/ProductRow';
 import { BulkCompact, type CompactRow } from '@/components/storefront/BulkCompact';
 import { ViewSwitch } from '@/components/storefront/ViewSwitch';
 import { AutoSubmitSelect } from '@/components/storefront/AutoSubmit';
 import { FilterDrawerToggle, FilterDrawerBackdrop } from '@/components/storefront/FilterDrawer';
-import { CATALOG_VIEWS, VIEW_COOKIE, parseView, type CatalogView } from '@/components/storefront/catalog-view';
+import { VIEW_COOKIE, parseView, type CatalogView } from '@/components/storefront/catalog-view';
 
 export const dynamic = 'force-dynamic';
 

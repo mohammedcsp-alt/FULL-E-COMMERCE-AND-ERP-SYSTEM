@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import type { Prisma, ImportType } from '@prisma/client';
-import { db, type Tx } from '@/lib/db';
+import { db } from '@/lib/db';
 
 export type RowIssue = { rowNumber: number; field?: string | null; code: string; message: string };
 

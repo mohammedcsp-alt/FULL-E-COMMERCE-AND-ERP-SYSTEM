@@ -10,7 +10,6 @@ import path from 'node:path';
 const OUT = path.resolve(__dirname, '../../docs/v3.5-purchases/verification');
 const WIDTHS = [1920, 1440, 1024, 768, 390] as const;
 const NAV_EN = ['Suppliers', 'Reordering', 'Purchase Requests', 'Requests for Quotation', 'Purchase Orders', 'Supplier Invoices'];
-const NAV_AR = ['الموردون', 'إعادة الطلب', 'طلبات الشراء', 'طلبات عروض الأسعار', 'أوامر الشراء', 'فواتير الموردين'];
 
 function shot(page: Page, name: string) {
   fs.mkdirSync(OUT, { recursive: true });

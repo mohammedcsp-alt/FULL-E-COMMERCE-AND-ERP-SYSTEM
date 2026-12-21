@@ -48,17 +48,17 @@ export function code128Widths(text: string): number[] {
 
 /** Inline SVG with a quiet zone and optional human-readable text. Module width is 2 units. */
 export function code128Svg(text: string, options: { height?: number; module?: number; showText?: boolean } = {}): string {
-  const module = options.module ?? 2;
+  const moduleWidth = options.module ?? 2;
   const height = options.height ?? 80;
-  const quiet = 10 * module;
+  const quiet = 10 * moduleWidth;
   const widths = code128Widths(text);
-  const total = widths.reduce((a, b) => a + b, 0) * module + quiet * 2;
+  const total = widths.reduce((a, b) => a + b, 0) * moduleWidth + quiet * 2;
   const textHeight = options.showText === false ? 0 : 18;
   let x = quiet;
   const bars: string[] = [];
   widths.forEach((w, i) => {
-    if (i % 2 === 0) bars.push(`<rect x="${x}" y="0" width="${w * module}" height="${height}" />`);
-    x += w * module;
+    if (i % 2 === 0) bars.push(`<rect x="${x}" y="0" width="${w * moduleWidth}" height="${height}" />`);
+    x += w * moduleWidth;
   });
   const label = options.showText === false ? '' : `<text x="${total / 2}" y="${height + 14}" text-anchor="middle" font-family="monospace" font-size="14">${escapeXml(text)}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${height + textHeight}" width="${total}" height="${height + textHeight}" role="img" aria-label="${escapeXml(text)}"><g fill="#000">${bars.join('')}</g>${label}</svg>`;

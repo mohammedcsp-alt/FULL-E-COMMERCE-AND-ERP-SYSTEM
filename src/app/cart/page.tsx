@@ -3,7 +3,7 @@ import { currentLocale, localized } from '@/lib/i18n';
 import { requireSignedIn } from '@/lib/page-guards';
 import { getCart } from '@/modules/commerce/cart';
 import { db } from '@/lib/db';
-import { EmptyState, Money, PageHeader, StatusBadge } from '@/components/ui';
+import { Money, PageHeader, StatusBadge } from '@/components/ui';
 import { orderingGate } from '@/components/customer/gate';
 import { CartLineEditor } from '@/components/customer/CartLineEditor';
 

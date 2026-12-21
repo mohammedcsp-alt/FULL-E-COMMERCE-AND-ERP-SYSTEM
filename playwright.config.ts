@@ -11,7 +11,6 @@ loadEnv({ path: path.resolve(__dirname, '.env.test') });
  */
 const PORT = 3210;
 const CUSTOMER_STATE = 'tests/e2e/.auth/customer.json';
-const MANAGER_STATE = 'tests/e2e/.auth/manager.json';
 
 export default defineConfig({
   testDir: 'tests/e2e',

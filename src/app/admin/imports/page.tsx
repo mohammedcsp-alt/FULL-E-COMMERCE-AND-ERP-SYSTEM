@@ -31,8 +31,8 @@ export default async function AdminImports() {
           </p>
         </div>
         <div className="adm-head-actions">
-          <a className="btn btn-small" href="/api/v1/admin/imports/templates/products">{L('قالب المنتجات (CSV)', 'Products template (CSV)')}</a>
-          <a className="btn btn-small" href="/api/v1/admin/imports/templates/prices">{L('قالب الأسعار (CSV)', 'Prices template (CSV)')}</a>
+          <Link prefetch={false} className="btn btn-small" href="/api/v1/admin/imports/templates/products">{L('قالب المنتجات (CSV)', 'Products template (CSV)')}</Link>
+          <Link prefetch={false} className="btn btn-small" href="/api/v1/admin/imports/templates/prices">{L('قالب الأسعار (CSV)', 'Prices template (CSV)')}</Link>
         </div>
       </div>
 

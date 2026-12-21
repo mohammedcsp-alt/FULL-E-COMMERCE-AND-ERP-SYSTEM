@@ -46,6 +46,7 @@ export function HeaderSearch({ locale, placeholder, buttonLabel }: { locale: 'ar
       <form method="get" action="/catalog" onSubmit={() => setOpen(false)}>
         <input
           type="search"
+          role="combobox"
           name="q"
           value={q}
           onChange={(e) => {

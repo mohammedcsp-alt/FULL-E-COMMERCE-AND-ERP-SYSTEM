@@ -34,7 +34,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const t = messagesFor(locale);
   const user = await getCurrentUser();
   const dir = dirOf(locale);
-  const ar = locale === 'ar';
   const L = (a: string, e: string) => localized(locale, a, e);
 
   const showAdmin = can(user, PERMISSIONS.ADMIN_ACCESS);

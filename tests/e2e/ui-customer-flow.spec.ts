@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { CUSTOMER_A, SKU_IN_STOCK, setLang, clearCartLine, langOf } from './helpers';
+import { SKU_IN_STOCK, setLang, clearCartLine, langOf } from './helpers';
 import { resetCheckoutLimit } from './rate-limit-reset';
 
 /**

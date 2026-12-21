@@ -9,7 +9,6 @@ import { devPassword } from '../../prisma/seed/dev-secret';
  */
 
 const PASSWORD = devPassword();
-const CUSTOMER_A = '+9647700001001';
 const SESSION_PHONE = '+9647700001005'; // seeded suspended customer: may sign in, so session tests do not spend approved logins
 
 const CUSTOMER_STATE = 'tests/e2e/.auth/customer.json';

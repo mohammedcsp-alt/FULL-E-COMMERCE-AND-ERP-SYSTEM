@@ -77,7 +77,6 @@ const TYPE_ORDER: Record<StatementRowType, number> = {
   RETURN_NOTE: 6,
 };
 
-const BALANCE_TYPES: StatementRowType[] = ['INVOICE', 'CREDIT_NOTE', 'PAYMENT', 'PAYMENT_REVERSAL', 'COD_COLLECTION'];
 
 type Draft = Omit<StatementRow, 'date' | 'debit' | 'credit' | 'applied' | 'balance'> & { at: Date; debit: bigint; credit: bigint; applied: bigint | null; seq: number };
 

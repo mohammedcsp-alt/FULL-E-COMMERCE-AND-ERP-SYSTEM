@@ -6,7 +6,6 @@ import { createCreditNoteDraft, submitCreditNote } from '@/modules/sales/credit-
 import { decideApproval } from '@/modules/sales/approvals';
 import { getCustomerStatement } from '@/modules/sales/customer-statement';
 import { orderBalance, recordPayment, requestPaymentReversal } from '@/modules/sales/payments';
-import { actorFor, STAFF } from '../helpers/fixtures';
 import { uniq } from './req-helpers';
 import { NET_FEE, handedOverOrder } from './sales-v34-financial-helpers';
 

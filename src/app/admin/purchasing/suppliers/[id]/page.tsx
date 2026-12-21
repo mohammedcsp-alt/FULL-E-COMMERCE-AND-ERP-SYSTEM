@@ -4,7 +4,6 @@ import { PageHeader, Badge, EmptyState } from '@/components/ui';
 import { PERMISSIONS } from '@/lib/rbac';
 import { gatePage, isUuid } from '@/app/admin/_lib/gate';
 import { getSupplier, SUPPLIER_CURRENCIES } from '@/modules/purchasing/suppliers';
-import { getCurrentUser } from '@/lib/session';
 import { SupplierForm } from '../../_components/SupplierForm';
 import { SkuLinkForm } from '../../_components/SkuLinkForm';
 import { formLabels } from '../../_components/labels';

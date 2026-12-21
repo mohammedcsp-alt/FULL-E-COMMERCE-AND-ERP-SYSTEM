@@ -7,8 +7,6 @@ const MANAGER_STATE = 'tests/e2e/.auth/manager.json';
 /** HTTP-level security checks against the running API (ACX-01, ACX-09, ACX-10, T001, T033). */
 
 const DEV_PASSWORD = devPassword();
-const ACTIVE_LEVEL_A = '+9647700001001';
-const MANAGER = '+9647700000001';
 
 async function login(request: APIRequestContext, phone: string, password = DEV_PASSWORD, ip = `10.250.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`) {
   const res = await request.post('/api/v1/auth/login', {

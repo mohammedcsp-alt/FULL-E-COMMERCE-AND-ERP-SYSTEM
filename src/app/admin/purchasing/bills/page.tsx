@@ -29,6 +29,7 @@ export default async function SupplierBillsPage() {
             <th>{L('المورد', 'Supplier')}</th>
             <th>{L('إجمالي الفواتير (IQD)', 'Billed (IQD)')}</th>
             <th>{L('المستحق (IQD)', 'Owed (IQD)')}</th>
+            <th>{L('إشعارات دائنة (IQD)', 'Credit notes (IQD)')}</th>
             <th>{L('رصيد مقدّم (IQD)', 'Advance (IQD)')}</th>
           </tr>
         </thead>
@@ -38,6 +39,7 @@ export default async function SupplierBillsPage() {
               <td>{s.nameEn}</td>
               <td>{b.billedIqd}</td>
               <td>{b.owedIqd}</td>
+              <td>{b.creditNotesIqd}</td>
               <td>{b.advanceIqd}</td>
             </tr>
           ))}

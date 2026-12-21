@@ -163,13 +163,21 @@ type VariancePayload = { code: string; variances: Array<{ lineId: string; skuId:
 export async function applyStockCountInTx(tx: Tx, req: ApprovalRequest, actor: CurrentUser): Promise<string> {
   // Defence in depth: the checker must also be allowed to change stock, not only to decide approvals.
   requirePermission(actor, PERMISSIONS.INVENTORY_ADJUST);
-  const count = await tx.stockCount.findUnique({ where: { id: req.subjectId }, select: { id: true, code: true, approvalRequestId: true, status: true } });
+  const count = await tx.stockCount.findUnique({ where: { id: req.subjectId }, select: { id: true, code: true, approvalRequestId: true, status: true, openedById: true, closedById: true } });
   if (!count || count.approvalRequestId !== req.id || count.status !== 'CLOSED') throw errors.conflict('Stock count does not match this approval');
   const payload = req.payload as unknown as VariancePayload;
   for (const v of payload.variances) {
     const line = await tx.stockCountLine.findUnique({ where: { id: v.lineId } });
     if (!line || line.adjustedAt) continue;
-    await adjustPhysical(tx, { skuId: v.skuId, mode: 'DELTA', value: v.delta, reason: `Stock count ${count.code}`, actorId: actor.id });
+    await adjustPhysical(tx, {
+      skuId: v.skuId,
+      mode: 'DELTA',
+      value: v.delta,
+      reason: `Stock count ${count.code}`,
+      actorId: actor.id,
+      makerId: count.closedById ?? count.openedById,
+      approvalRequestId: req.id,
+    });
     await tx.stockCountLine.update({ where: { id: line.id }, data: { adjustedAt: new Date() } });
   }
   return count.code;

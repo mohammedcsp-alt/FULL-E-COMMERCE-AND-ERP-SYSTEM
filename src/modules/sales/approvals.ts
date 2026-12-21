@@ -10,7 +10,10 @@ import { rejectPaymentReversalInTx, reversePaymentInTx } from './payments';
 import { applyFeePaymentRequestInTx, applyFinancialAdjustmentRequestInTx } from '@/modules/accounting/service';
 import { applyDiscountOverrideInTx } from './discounts';
 import { applyStockCountInTx, rejectStockCountInTx } from '@/modules/inventory/counts';
+import { applyStockAdjustmentInTx } from '@/modules/inventory/stock-adjust';
 import { applySupplierPaymentInTx, rejectSupplierPaymentInTx } from '@/modules/purchasing/payables';
+import { applyPurchaseRequestInTx, rejectPurchaseRequestInTx } from '@/modules/purchasing/requests';
+import { applyPurchaseReturnInTx, rejectPurchaseReturnInTx } from '@/modules/purchasing/returns';
 
 /**
  * Maker–checker (V3.4 D-SAL-10). Server-side rules:
@@ -61,9 +64,24 @@ const EFFECTS: Partial<Record<ApprovalKind, Effect>> = {
     apply: (tx, req, actor) => applySupplierPaymentInTx(tx, req, actor),
     reject: (tx, req) => rejectSupplierPaymentInTx(tx, req),
   },
+  // Purchase request: approval changes only the request status. It does not create stock or financial records.
+  PURCHASE_REQUEST: {
+    apply: (tx, req, actor) => applyPurchaseRequestInTx(tx, req.subjectId, actor.id, actor.permissions),
+    reject: (tx, req) => rejectPurchaseRequestInTx(tx, req.subjectId),
+  },
+  // Purchase return: approval removes stock at the moving average, keeps the average, and issues the credit note.
+  PURCHASE_RETURN: {
+    apply: (tx, req, actor) => applyPurchaseReturnInTx(tx, req.subjectId, actor.id, actor.permissions),
+    reject: (tx, req, actor) => rejectPurchaseReturnInTx(tx, req.subjectId, actor.id),
+  },
   STOCK_COUNT_ADJUST: {
     apply: (tx, req, actor) => applyStockCountInTx(tx, req, actor),
     reject: (tx, req) => rejectStockCountInTx(tx, req),
+  },
+  // Manual stock adjustment (any value or quantity). Nothing moves until a different inventory.adjust holder approves.
+  STOCK_ADJUST: {
+    apply: (tx, req, actor) => applyStockAdjustmentInTx(tx, req, actor),
+    reject: noopReject,
   },
   // Invoices are never cancelled or edited (D-SAL-05). Corrections go through credit notes. Approval is refused.
   INVOICE_VOID: {

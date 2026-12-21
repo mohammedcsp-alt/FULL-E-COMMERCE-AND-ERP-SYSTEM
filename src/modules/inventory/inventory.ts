@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Prisma, ReservationStatus } from '@prisma/client';
+import { Prisma, type ReservationStatus } from '@prisma/client';
 import { db, type Tx } from '@/lib/db';
 import { errors } from '@/lib/errors';
 import { writeAudit } from '@/lib/audit';
@@ -226,21 +226,37 @@ export async function consumeForHandover(
  * Manual inventory adjustment (ADM-08). Writes a movement with actor and source; never makes the physical count
  * negative and never drops it below live reservations (that would silently create a conflict).
  */
+/**
+ * Physical stock change. Callable ONLY from an approved request (STOCK_ADJUST or STOCK_COUNT_ADJUST): the signature
+ * requires the approval id and the maker, so no direct path can change stock without maker-checker.
+ * - Never negative; live reservations are protected (physical cannot drop below reserved units).
+ * - Valuation: the moving average cost is NOT changed. The cost-state quantity moves by the same delta (floored at 0),
+ *   and the value impact (delta x average) is recorded in stock_adjustments.
+ */
 export async function adjustPhysical(
   tx: Tx,
-  input: { skuId: string; mode: 'SET' | 'DELTA'; value: number; reason: string; actorId: string },
-): Promise<{ before: number; after: number }> {
+  input: {
+    skuId: string;
+    mode: 'SET' | 'DELTA';
+    value: number;
+    reason: string;
+    actorId: string;
+    makerId: string;
+    approvalRequestId: string;
+  },
+): Promise<{ before: number; after: number; adjustmentId: string; valueImpactIqd: string }> {
   const balances = await lockBalances(tx, [input.skuId]);
   const b = balances.get(input.skuId)!;
   const after = input.mode === 'SET' ? input.value : b.physicalOnHand + input.value;
   if (!Number.isInteger(after)) throw errors.validation('Quantity must be an integer');
-  if (after < 0) throw errors.validation('Physical stock cannot be negative');
+  if (after < 0) throw errors.conflict('Physical stock cannot be negative', { physicalOnHand: b.physicalOnHand, requested: after });
   if (after < b.reservedQty) {
     throw errors.conflict(
       `Physical stock cannot drop below ${b.reservedQty} live reserved units. Release or resolve reservations first.`,
       { reservedQty: b.reservedQty },
     );
   }
+  const delta = after - b.physicalOnHand;
   await tx.inventoryBalance.update({
     where: { skuId: input.skuId },
     data: { physicalOnHand: after, version: { increment: 1 } }, // manual edits are NOT a trusted source: sourceTimestamp unchanged
@@ -248,30 +264,49 @@ export async function adjustPhysical(
   await tx.inventoryMovement.create({
     data: {
       skuId: input.skuId,
-      qtyDelta: after - b.physicalOnHand,
+      qtyDelta: delta,
       balanceAfter: after,
       movementType: 'MANUAL_ADJUST',
       actorId: input.actorId,
       note: input.reason,
     },
   });
+
+  const state = await tx.skuCostState.upsert({ where: { skuId: input.skuId }, create: { skuId: input.skuId }, update: {} });
+  const avg = new Prisma.Decimal(state.avgCostIqd);
+  const newCostQty = Math.max(0, state.onHandQtyForCost + delta);
+  await tx.skuCostState.update({ where: { skuId: input.skuId }, data: { onHandQtyForCost: newCostQty, version: { increment: 1 } } });
+  const valueImpact = avg.mul(delta).toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
+  const adjustment = await tx.stockAdjustment.create({
+    data: {
+      skuId: input.skuId,
+      mode: input.mode,
+      requestedValue: input.value,
+      qtyDelta: delta,
+      physicalBefore: b.physicalOnHand,
+      physicalAfter: after,
+      avgCostIqd: avg.toFixed(4),
+      valueImpactIqd: valueImpact.toFixed(4),
+      reason: input.reason,
+      approvalRequestId: input.approvalRequestId,
+      makerId: input.makerId,
+      checkerId: input.actorId,
+    },
+  });
+
   await writeAudit(tx, {
     actorId: input.actorId,
     action: 'inventory.adjust',
     entityType: 'sku',
     entityId: input.skuId,
     before: { physicalOnHand: b.physicalOnHand },
-    after: { physicalOnHand: after },
+    after: { physicalOnHand: after, valueImpactIqd: valueImpact.toFixed(4) },
     reason: input.reason,
   });
   await syncAlerts(tx, [input.skuId]);
-  return { before: b.physicalOnHand, after };
+  return { before: b.physicalOnHand, after, adjustmentId: adjustment.id, valueImpactIqd: valueImpact.toFixed(4) };
 }
 
-/**
- * Expired reservations go to REVIEW_REQUIRED and keep holding their quantity. Nothing is released automatically
- * (OPEN-01 / INV-01 / ACX-03). Returns the number of reservations moved to review.
- */
 export async function sweepExpiredReservations(now: Date = new Date()): Promise<number> {
   return db.$transaction(
     async (tx) => {
@@ -415,4 +450,25 @@ export async function syncStaleAlerts(now: Date = new Date()): Promise<number> {
     if (toResolve.length) await tx.inventoryAlert.updateMany({ where: { id: { in: toResolve } }, data: { state: 'RESOLVED', resolvedAt: new Date() } });
     return stale.length;
   });
+}
+
+/**
+ * Removes accepted units returned to a supplier (PURCHASE_RETURN). Same rules as adjustPhysical: never negative, and
+ * live reservations are protected. Callers must hold the purchase-return approval; this helper does not authorize.
+ */
+export async function deductForPurchaseReturn(tx: Tx, input: { skuId: string; qty: number; note: string; actorId: string }): Promise<{ before: number; after: number }> {
+  if (!Number.isInteger(input.qty) || input.qty <= 0) throw errors.validation('Return quantity must be a positive integer');
+  const balances = await lockBalances(tx, [input.skuId]);
+  const b = balances.get(input.skuId)!;
+  const after = b.physicalOnHand - input.qty;
+  if (after < 0) throw errors.conflict(`Only ${b.physicalOnHand} units are on hand`, { physicalOnHand: b.physicalOnHand });
+  if (after < b.reservedQty) {
+    throw errors.conflict(`${b.reservedQty} units are reserved for customers and cannot be returned to the supplier`, { reservedQty: b.reservedQty });
+  }
+  await tx.inventoryBalance.update({ where: { skuId: input.skuId }, data: { physicalOnHand: after, version: { increment: 1 } } });
+  await tx.inventoryMovement.create({
+    data: { skuId: input.skuId, qtyDelta: -input.qty, balanceAfter: after, movementType: 'PURCHASE_RETURN', actorId: input.actorId, note: input.note },
+  });
+  await syncAlerts(tx, [input.skuId]);
+  return { before: b.physicalOnHand, after };
 }

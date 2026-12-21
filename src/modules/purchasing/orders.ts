@@ -36,6 +36,8 @@ export const poCreateSchema = z.object({
   lines: z.array(poLineSchema).min(1).max(200),
 });
 
+export type PoCreateInput = z.infer<typeof poCreateSchema>;
+
 /** Parses "SKU,QTY,UNIT_COST" lines for the purchase order form. */
 export function parsePoLinesText(text: string): Array<{ skuCode: string; qtyOrdered: number; unitCost: string }> {
   const rows: Array<{ skuCode: string; qtyOrdered: number; unitCost: string }> = [];
@@ -77,6 +79,11 @@ async function loadPo(tx: Tx, id: string) {
 export async function createPurchaseOrder(actor: CurrentUser, raw: unknown, ip: string | null) {
   requirePerm(actor, PERMISSIONS.PURCHASE_MANAGE);
   const input = poCreateSchema.parse(raw);
+  return db.$transaction((tx) => createPurchaseOrderInTx(tx, actor, input, ip));
+}
+
+/** Creates a draft PO inside the caller's transaction. Used directly by RFQ awards so both happen atomically. */
+export async function createPurchaseOrderInTx(tx: Tx, actor: CurrentUser, input: PoCreateInput, ip: string | null) {
   const rate = input.currency === 'IQD' ? '1' : input.fxRateToIqd;
   if (input.currency === 'IQD' && Number(input.fxRateToIqd) !== 1) {
     throw errors.validation('IQD purchases use a rate of 1');
@@ -88,38 +95,36 @@ export async function createPurchaseOrder(actor: CurrentUser, raw: unknown, ip: 
     if (l.discount !== undefined && Number(l.discount) > Number(l.unitCost)) throw errors.validation(`Discount cannot exceed unit cost for ${l.skuCode}`);
   }
 
-  return db.$transaction(async (tx) => {
-    const supplier = await tx.supplier.findUnique({ where: { id: input.supplierId } });
-    if (!supplier || supplier.status !== 'ACTIVE') throw errors.validation('Supplier is not active');
-    const skus = await tx.sku.findMany({ where: { sku: { in: codes }, deletedAt: null }, select: { id: true, sku: true } });
-    const missing = codes.filter((c) => !skus.some((s) => s.sku === c));
-    if (missing.length) throw errors.validation(`Unknown SKU: ${missing.join(', ')}`);
-    const idBy = new Map(skus.map((s) => [s.sku, s.id]));
-    const po = await tx.purchaseOrder.create({
-      data: {
-        poNumber: newNumber('PO'),
-        supplierId: supplier.id,
-        status: 'DRAFT',
-        currency: input.currency,
-        fxRateToIqd: rate,
-        orderDate: input.orderDate,
-        expectedDate: input.expectedDate ?? null,
-        note: input.note ?? null,
-        createdById: actor.id,
-        lines: {
-          create: input.lines.map((l, i) => ({
-            lineNo: i + 1,
-            skuId: idBy.get(l.skuCode.trim().toUpperCase())!,
-            qtyOrdered: l.qtyOrdered,
-            unitCost: l.unitCost,
-            discount: l.discount ?? '0',
-          })),
-        },
+  const supplier = await tx.supplier.findUnique({ where: { id: input.supplierId } });
+  if (!supplier || supplier.status !== 'ACTIVE') throw errors.validation('Supplier is not active');
+  const skus = await tx.sku.findMany({ where: { sku: { in: codes }, deletedAt: null }, select: { id: true, sku: true } });
+  const missing = codes.filter((c) => !skus.some((s) => s.sku === c));
+  if (missing.length) throw errors.validation(`Unknown SKU: ${missing.join(', ')}`);
+  const idBy = new Map(skus.map((s) => [s.sku, s.id]));
+  const po = await tx.purchaseOrder.create({
+    data: {
+      poNumber: newNumber('PO'),
+      supplierId: supplier.id,
+      status: 'DRAFT',
+      currency: input.currency,
+      fxRateToIqd: rate,
+      orderDate: input.orderDate,
+      expectedDate: input.expectedDate ?? null,
+      note: input.note ?? null,
+      createdById: actor.id,
+      lines: {
+        create: input.lines.map((l, i) => ({
+          lineNo: i + 1,
+          skuId: idBy.get(l.skuCode.trim().toUpperCase())!,
+          qtyOrdered: l.qtyOrdered,
+          unitCost: l.unitCost,
+          discount: l.discount ?? '0',
+        })),
       },
-    });
-    await writeAudit(tx, { actorId: actor.id, action: 'purchase_order.create', entityType: 'purchase_order', entityId: po.id, after: { poNumber: po.poNumber, lines: input.lines.length, currency: input.currency, fxRateToIqd: rate }, ip });
-    return po;
+    },
   });
+  await writeAudit(tx, { actorId: actor.id, action: 'purchase_order.create', entityType: 'purchase_order', entityId: po.id, after: { poNumber: po.poNumber, lines: input.lines.length, currency: input.currency, fxRateToIqd: rate }, ip });
+  return po;
 }
 
 export async function submitPurchaseOrder(actor: CurrentUser, id: string, ip: string | null) {

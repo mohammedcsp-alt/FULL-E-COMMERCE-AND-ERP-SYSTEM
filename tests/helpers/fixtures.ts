@@ -1,3 +1,4 @@
+import { hashPassword } from '@/lib/passwords';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { devPassword } from '../../prisma/seed/dev-secret';
 import { db } from '@/lib/db';
@@ -5,7 +6,7 @@ import { loadCurrentUserByUserId, type CurrentUser } from '@/lib/session';
 import { registerCustomer, confirmRegistrationPhone } from '@/modules/identity/auth-service';
 import { approveCustomer } from '@/modules/identity/customer-service';
 import { createSku, setTierPrice } from '@/modules/catalog/admin';
-import { adjustPhysical } from '@/modules/inventory/inventory';
+import { seedPhysicalForTests } from './stock-seed';
 import { setCartLine } from '@/modules/commerce/cart';
 import { buildQuote } from '@/modules/commerce/quote';
 import { placeOrder } from '@/modules/commerce/checkout';
@@ -46,6 +47,20 @@ let ipCounter = 0;
 export function freshIp(): string {
   ipCounter += 1;
   return `${IP_BASE}.${(ipCounter % 250) + 1}`;
+}
+
+/** A second MANAGER-role account for maker-checker tests (the seed has only one manager). TEST DATABASE ONLY. */
+export const SECOND_MANAGER_PHONE = '+9647700000099';
+export async function secondManager(): Promise<CurrentUser> {
+  const passwordHash = await hashPassword(DEV_PASSWORD);
+  const user = await db.user.upsert({
+    where: { phone: SECOND_MANAGER_PHONE },
+    update: { status: 'ACTIVE' },
+    create: { phone: SECOND_MANAGER_PHONE, passwordHash, userType: 'STAFF', status: 'ACTIVE', fullNameEn: 'Test Second Manager', phoneVerifiedAt: new Date() },
+  });
+  const role = await db.role.findUniqueOrThrow({ where: { name: 'MANAGER' } });
+  await db.userRole.upsert({ where: { userId_roleId: { userId: user.id, roleId: role.id } }, update: {}, create: { userId: user.id, roleId: role.id } });
+  return actorFor(SECOND_MANAGER_PHONE);
 }
 
 export async function actorFor(phone: string): Promise<CurrentUser> {
@@ -97,7 +112,7 @@ export async function createSkuFixture(opts: { physical: number; prices?: Partia
     const level = await db.priceLevel.findUniqueOrThrow({ where: { code: lvl } });
     await setTierPrice(manager.id, { skuId: sku.id, priceLevelId: level.id, amount: String(amount), reason: 'fixture price' });
   }
-  await db.$transaction((tx) => adjustPhysical(tx, { skuId: sku.id, mode: 'SET', value: opts.physical, reason: 'fixture stock', actorId: manager.id }));
+  await seedPhysicalForTests(sku.id, 'SET', opts.physical);
   return { skuId: sku.id, sku: code };
 }
 

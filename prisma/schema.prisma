@@ -56,6 +56,7 @@ enum InventoryMovementType {
   HANDOVER_DEDUCT
   RETURN_RESTOCK
   PURCHASE_RECEIPT
+  PURCHASE_RETURN
 }
 
 enum AlertType {
@@ -220,6 +221,16 @@ model User {
 
   @@index([userType, status])
   @@map("users")
+  purchaseRequestsMade     PurchaseRequest[] @relation("prRequester")
+  purchaseRequestsApproved PurchaseRequest[] @relation("prApprover")
+  rfqsCreated              Rfq[]             @relation("rfqCreator")
+  rfqQuotesCreated         RfqQuote[]        @relation("rfqQuoteCreator")
+  purchaseReturnsMade      PurchaseReturn[]  @relation("purchaseReturnMaker")
+  purchaseReturnsChecked   PurchaseReturn[]  @relation("purchaseReturnChecker")
+  supplierCreditNotesCreated SupplierCreditNote[] @relation("supplierCreditNoteCreator")
+
+  stockAdjustmentsMade     StockAdjustment[] @relation("stockAdjustMaker")
+  stockAdjustmentsChecked  StockAdjustment[] @relation("stockAdjustChecker")
 }
 
 model CustomerProfile {
@@ -542,6 +553,9 @@ model Sku {
   sku           String    @unique @db.VarChar(64)
   /** Product barcode (EAN/UPC/internal). Unique when present; null means none assigned. */
   barcode       String?   @unique @db.VarChar(64)
+  /** Reorder point and target quantity used by reorder suggestions. Null means the SKU is not auto-replenished. */
+  reorderLevel  Int?
+  reorderQty    Int?
   /** Physical data: weight in grams, dimensions in millimetres. Null when unknown. */
   weightGrams   Int?
   lengthMm      Int?
@@ -600,6 +614,11 @@ model Sku {
   @@index([published, active])
   @@index([featured, featuredOrder])
   @@map("product_skus")
+  purchaseRequestLines PurchaseRequestLine[]
+  rfqLines             RfqLine[]
+  purchaseReturnLines  PurchaseReturnLine[]
+
+  stockAdjustments     StockAdjustment[]
 }
 
 model SkuImage {
@@ -1353,6 +1372,9 @@ enum ApprovalKind {
   INVOICE_VOID
   STOCK_COUNT_ADJUST
   SUPPLIER_PAYMENT
+  PURCHASE_RETURN
+  STOCK_ADJUST
+  PURCHASE_REQUEST
 }
 
 enum StockCountStatus {
@@ -1398,6 +1420,7 @@ model ApprovalRequest {
   @@index([status, kind])
   @@index([subjectType, subjectId])
   @@map("approval_requests")
+  stockAdjustments StockAdjustment[]
 }
 
 /**
@@ -1759,6 +1782,13 @@ model Supplier {
   supplierPayments SupplierPayment[]
 
   @@map("suppliers")
+  rfqInvitations   RfqSupplier[]
+  rfqQuotes        RfqQuote[]
+  rfqAwards        Rfq[]              @relation("rfqAwardedSupplier")
+  purchaseRequests PurchaseRequest[]
+  purchaseReturns  PurchaseReturn[]
+  creditNotes      SupplierCreditNote[]
+
 }
 
 model SupplierSkuLink {
@@ -1820,6 +1850,9 @@ model PurchaseOrder {
   createdBy    User                 @relation("poCreator", fields: [createdById], references: [id], onDelete: Restrict)
   approvedBy   User?                @relation("poApprover", fields: [approvedById], references: [id], onDelete: Restrict)
 
+  purchaseReturns PurchaseReturn[]
+  awardedRfq      Rfq?              @relation("rfqPo")
+
   @@index([supplierId, status])
   @@index([status])
   @@map("purchase_orders")
@@ -1834,6 +1867,8 @@ model PurchaseOrderLine {
   qtyReceived     Int      @default(0)
   qtyRejected     Int      @default(0)
   qtyDamaged      Int      @default(0)
+  /** Accepted units already sent back to the supplier (purchase returns). */
+  qtyReturned     Int      @default(0)
   unitCost        Decimal  @db.Decimal(18, 4)
   discount        Decimal  @default(0) @db.Decimal(18, 4)
   weightKg        Decimal? @db.Decimal(12, 3)
@@ -1841,6 +1876,8 @@ model PurchaseOrderLine {
   purchaseOrder PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
   sku           Sku                 @relation(fields: [skuId], references: [id], onDelete: Restrict)
   receiptLines  GoodsReceiptLine[]
+
+  purchaseReturnLines PurchaseReturnLine[]
 
   @@unique([purchaseOrderId, lineNo])
   @@index([skuId])
@@ -2038,4 +2075,232 @@ model SupplierPaymentAllocation {
 
   @@unique([paymentId, invoiceId])
   @@map("supplier_payment_allocations")
+}
+
+enum PurchaseRequestStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CONVERTED
+  CANCELLED
+}
+
+enum RfqStatus {
+  OPEN
+  AWARDED
+  CANCELLED
+}
+
+enum PurchaseReturnStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+/** Internal need for stock. Approved by a different purchase.approve holder, then converted into an RFQ. */
+model PurchaseRequest {
+  id              String                @id @default(uuid()) @db.Uuid
+  code            String                @unique @db.VarChar(40)
+  status          PurchaseRequestStatus @default(DRAFT)
+  note            String?               @db.VarChar(500)
+  requestedById   String                @db.Uuid
+  approvedById    String?               @db.Uuid
+  approvedAt      DateTime?             @db.Timestamptz(3)
+  decisionReason  String?               @db.VarChar(500)
+  supplierId      String?               @db.Uuid
+  version         Int                   @default(0)
+  createdAt       DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime              @updatedAt @db.Timestamptz(3)
+
+  requestedBy User                 @relation("prRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  User?                @relation("prApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  supplier    Supplier?            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  lines       PurchaseRequestLine[]
+  rfqs        Rfq[]
+
+  @@index([status])
+  @@map("purchase_requests")
+}
+
+model PurchaseRequestLine {
+  id        String          @id @default(uuid()) @db.Uuid
+  requestId String          @db.Uuid
+  lineNo    Int
+  skuId     String          @db.Uuid
+  qty       Int
+  note      String?         @db.VarChar(255)
+
+  request PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  sku     Sku             @relation(fields: [skuId], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, lineNo])
+  @@map("purchase_request_lines")
+}
+
+/** Request for quotation sent to one or more suppliers. Awarding creates a draft purchase order from one supplier's quotes. */
+model Rfq {
+  id                String    @id @default(uuid()) @db.Uuid
+  code              String    @unique @db.VarChar(40)
+  status            RfqStatus @default(OPEN)
+  note              String?   @db.VarChar(500)
+  dueDate           DateTime? @db.Timestamptz(3)
+  purchaseRequestId String?   @db.Uuid
+  awardedSupplierId String?   @db.Uuid
+  awardedAt         DateTime? @db.Timestamptz(3)
+  purchaseOrderId   String?   @unique @db.Uuid
+  createdById       String    @db.Uuid
+  version           Int       @default(0)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  createdBy       User                 @relation("rfqCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  purchaseRequest PurchaseRequest?     @relation(fields: [purchaseRequestId], references: [id], onDelete: Restrict)
+  awardedSupplier Supplier?            @relation("rfqAwardedSupplier", fields: [awardedSupplierId], references: [id], onDelete: Restrict)
+  purchaseOrder   PurchaseOrder?       @relation("rfqPo", fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  lines           RfqLine[]
+  invitees        RfqSupplier[]
+
+  @@index([status])
+  @@map("rfqs")
+}
+
+model RfqSupplier {
+  id         String   @id @default(uuid()) @db.Uuid
+  rfqId      String   @db.Uuid
+  supplierId String   @db.Uuid
+  invitedAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  rfq      Rfq      @relation(fields: [rfqId], references: [id], onDelete: Restrict)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@unique([rfqId, supplierId])
+  @@map("rfq_suppliers")
+}
+
+model RfqLine {
+  id     String @id @default(uuid()) @db.Uuid
+  rfqId  String @db.Uuid
+  lineNo Int
+  skuId  String @db.Uuid
+  qty    Int
+
+  rfq    Rfq        @relation(fields: [rfqId], references: [id], onDelete: Restrict)
+  sku    Sku        @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  quotes RfqQuote[]
+
+  @@unique([rfqId, lineNo])
+  @@map("rfq_lines")
+}
+
+/** Immutable supplier quote per RFQ line. A supplier that re-quotes needs a new RFQ, so history is never rewritten. */
+model RfqQuote {
+  id           String   @id @default(uuid()) @db.Uuid
+  rfqLineId    String   @db.Uuid
+  supplierId   String   @db.Uuid
+  currency     String   @db.VarChar(3)
+  unitPrice    Decimal  @db.Decimal(18, 4)
+  leadTimeDays Int      @default(0)
+  createdById  String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  rfqLine   RfqLine @relation(fields: [rfqLineId], references: [id], onDelete: Restrict)
+  supplier  Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy User    @relation("rfqQuoteCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([rfqLineId, supplierId])
+  @@map("rfq_quotes")
+}
+
+/** Goods sent back to a supplier from accepted receipts. Waits for maker-checker (PURCHASE_RETURN) before stock moves. */
+model PurchaseReturn {
+  id                String               @id @default(uuid()) @db.Uuid
+  code              String               @unique @db.VarChar(40)
+  purchaseOrderId   String               @db.Uuid
+  supplierId        String               @db.Uuid
+  status            PurchaseReturnStatus @default(PENDING_APPROVAL)
+  reason            String               @db.VarChar(500)
+  totalQty          Int
+  creditAmountIqd   Decimal              @db.Decimal(18, 4)
+  inventoryValueIqd Decimal?             @db.Decimal(18, 4)
+  approvalRequestId String?              @unique @db.Uuid
+  makerId           String               @db.Uuid
+  checkerId         String?              @db.Uuid
+  decidedAt         DateTime?            @db.Timestamptz(3)
+  createdAt         DateTime             @default(now()) @db.Timestamptz(3)
+
+  purchaseOrder PurchaseOrder        @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  supplier      Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  maker         User                 @relation("purchaseReturnMaker", fields: [makerId], references: [id], onDelete: Restrict)
+  checker       User?                @relation("purchaseReturnChecker", fields: [checkerId], references: [id], onDelete: Restrict)
+  lines         PurchaseReturnLine[]
+  creditNote    SupplierCreditNote?
+
+  @@index([purchaseOrderId])
+  @@map("purchase_returns")
+}
+
+model PurchaseReturnLine {
+  id                  String  @id @default(uuid()) @db.Uuid
+  purchaseReturnId    String  @db.Uuid
+  purchaseOrderLineId String  @db.Uuid
+  skuId               String  @db.Uuid
+  qty                 Int
+  unitCreditIqd       Decimal @db.Decimal(18, 4)
+  avgCostIqd          Decimal? @db.Decimal(18, 4)
+
+  purchaseReturn    PurchaseReturn    @relation(fields: [purchaseReturnId], references: [id], onDelete: Restrict)
+  purchaseOrderLine PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
+  sku               Sku               @relation(fields: [skuId], references: [id], onDelete: Restrict)
+
+  @@map("purchase_return_lines")
+}
+
+/** Reduces what we owe the supplier. Created only when its purchase return is approved. */
+model SupplierCreditNote {
+  id               String   @id @default(uuid()) @db.Uuid
+  creditNo         String   @unique @db.VarChar(40)
+  supplierId       String   @db.Uuid
+  purchaseReturnId String?  @unique @db.Uuid
+  amountIqd        Decimal  @db.Decimal(18, 4)
+  reason           String   @db.VarChar(500)
+  createdById      String   @db.Uuid
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  supplier       Supplier        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseReturn PurchaseReturn? @relation(fields: [purchaseReturnId], references: [id], onDelete: Restrict)
+  createdBy      User            @relation("supplierCreditNoteCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([supplierId])
+  @@map("supplier_credit_notes")
+}
+
+/**
+ * Valuation record for every physical stock change. Created only inside an approved STOCK_ADJUST (or STOCK_COUNT_ADJUST)
+ * request. valueImpactIqd = qtyDelta x moving average at the time (the average itself never changes).
+ */
+model StockAdjustment {
+  id                String   @id @default(uuid()) @db.Uuid
+  skuId             String   @db.Uuid
+  mode              String   @db.VarChar(10)
+  requestedValue    Int
+  qtyDelta          Int
+  physicalBefore    Int
+  physicalAfter     Int
+  avgCostIqd        Decimal  @db.Decimal(18, 4)
+  valueImpactIqd    Decimal  @db.Decimal(18, 4)
+  reason            String   @db.VarChar(500)
+  approvalRequestId String   @db.Uuid
+  makerId           String   @db.Uuid
+  checkerId         String   @db.Uuid
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  sku             Sku             @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  approvalRequest ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Restrict)
+  maker           User            @relation("stockAdjustMaker", fields: [makerId], references: [id], onDelete: Restrict)
+  checker         User            @relation("stockAdjustChecker", fields: [checkerId], references: [id], onDelete: Restrict)
+
+  @@unique([approvalRequestId, skuId])
+  @@index([skuId, createdAt])
+  @@map("stock_adjustments")
 }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/lib/db';
 import { createSku, setTierPrice } from '@/modules/catalog/admin';
-import { adjustPhysical } from '@/modules/inventory/inventory';
+import { seedPhysicalForTests } from '../helpers/stock-seed';
 import { actorFor, STAFF } from '../helpers/fixtures';
 
 /**
@@ -86,10 +86,10 @@ describe('concurrent stock adjustments (no lost update)', () => {
     const a = await actorFor(STAFF.inventory);
     const code = `STK-${randomUUID().slice(0, 8).toUpperCase()}`;
     const created = await createSku(a.id, skuInput(code, cat.id), '10.7.7.5');
-    await db.$transaction((tx) => adjustPhysical(tx, { skuId: created.id, mode: 'SET', value: 5, reason: 'concurrency baseline', actorId: a.id }));
+    await seedPhysicalForTests(created.id, 'SET', 5);
 
     const jobs = Array.from({ length: 20 }, () =>
-      db.$transaction((tx) => adjustPhysical(tx, { skuId: created.id, mode: 'DELTA', value: 1, reason: 'concurrency +1', actorId: a.id })),
+      seedPhysicalForTests(created.id, 'DELTA', 1),
     );
     const settled = await Promise.allSettled(jobs);
     const ok = settled.filter((r) => r.status === 'fulfilled').length;

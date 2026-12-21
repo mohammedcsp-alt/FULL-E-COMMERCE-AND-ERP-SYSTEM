@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
 import { createSku, setTierPrice } from '@/modules/catalog/admin';
-import { adjustPhysical } from '@/modules/inventory/inventory';
+import { seedPhysicalForTests } from '../helpers/stock-seed';
 import { actorFor, STAFF } from '../helpers/fixtures';
 
 /** Shared builders for the req-* requirement tests. Every identifier is unique per run. */
@@ -55,6 +55,6 @@ export async function makeSku(opts: {
     const level = await db.priceLevel.findUniqueOrThrow({ where: { code: lvl } });
     await setTierPrice(manager.id, { skuId: sku.id, priceLevelId: level.id, amount: String(amount), reason: 'req fixture' });
   }
-  await db.$transaction((tx) => adjustPhysical(tx, { skuId: sku.id, mode: 'SET', value: opts.physical, reason: 'req fixture stock', actorId: manager.id }));
+  await seedPhysicalForTests(sku.id, 'SET', opts.physical);
   return { skuId: sku.id, sku: code };
 }

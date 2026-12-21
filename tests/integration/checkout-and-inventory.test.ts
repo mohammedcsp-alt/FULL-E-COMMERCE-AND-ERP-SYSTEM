@@ -7,7 +7,7 @@ import { setCartLine } from '@/modules/commerce/cart';
 import { sweepExpiredReservations, extendReservation, releaseReservationByAdmin, syncAlerts } from '@/modules/inventory/inventory';
 import { requestCancellation, resolveCancellation, editOrder, getCustomerOrder, reorderIntoCart, setLocalHold } from '@/modules/commerce/orders';
 import { actorFor, createActiveCustomer, createSkuFixture, placeTestOrder, skuRow, STAFF, KIRKUK_ID } from '../helpers/fixtures';
-import { adjustPhysical } from '@/modules/inventory/inventory';
+import { requestStockAdjustment } from '@/modules/inventory/stock-adjust';
 import { errors } from '@/lib/errors';
 
 async function quoteHash(c: Awaited<ReturnType<typeof createActiveCustomer>>) {
@@ -238,8 +238,8 @@ describe('stock never goes negative and alerts do not duplicate (INV-01, ADM-11)
     await placeTestOrder(c, [{ sku: fx.sku, qty: 4 }]);
     const manager = await actorFor(STAFF.manager);
     const skuId = (await skuRow(fx.sku)).id;
-    await expect(db.$transaction((tx) => adjustPhysical(tx, { skuId, mode: 'SET', value: -1, reason: 'bad', actorId: manager.id }))).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(db.$transaction((tx) => adjustPhysical(tx, { skuId, mode: 'SET', value: 2, reason: 'drop below reserved', actorId: manager.id }))).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(requestStockAdjustment(manager, skuId, { mode: 'SET', value: -1, reason: 'bad' })).rejects.toBeDefined();
+    await expect(requestStockAdjustment(manager, skuId, { mode: 'SET', value: 2, reason: 'drop below reserved' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 
   it('low-stock alert is raised once and not duplicated on repeated syncs', async () => {

@@ -113,6 +113,23 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
         </Card>
       )}
 
+      {canManage && hasReceipts && (po.status === 'RECEIVED' || po.status === 'PARTIALLY_RECEIVED') && (
+        <Card title={L('إرجاع بضاعة إلى المورد', 'Return goods to supplier')}>
+          <p className="muted">{L('الوحدات المقبولة فقط يمكن إرجاعها. يحتاج الإرجاع إلى اعتماد مستخدم آخر، ولا يتغير المخزون قبله.', 'Only accepted units can be returned. Approval by another user is required; stock does not change before that.')}</p>
+          <ApiForm
+            endpoint={`${base}/returns`}
+            successHref={back}
+            submitLabel={L('إرسال للاعتماد', 'Send for approval')}
+            busyLabel={L('جارٍ الإرسال…', 'Sending…')}
+            successMessage={L('أُرسل المرتجع للاعتماد.', 'Return sent for approval.')}
+            fields={[
+              { name: 'reason', label: L('السبب', 'Reason'), required: true },
+              { name: 'linesText', label: L('سطر لكل بند: رقم البند في أمر الشراء, الكمية', 'One line per line: PO line no, quantity'), type: 'textarea', required: true, dir: 'ltr' },
+            ]}
+          />
+        </Card>
+      )}
+
       {canManage && !hasReceipts && ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(po.status) && (
         <Card title={L('إضافة مصروف للتكلفة', 'Add landed-cost expense')}>
           <ApiForm

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { db } from '@/lib/db';
-import { adjustPhysical, releaseOrderReservations } from '@/modules/inventory/inventory';
+import { releaseOrderReservations } from '@/modules/inventory/inventory';
+import { seedPhysicalForTests } from '../helpers/stock-seed';
 import {
   allocateBackorders,
   cancelBackorder,
@@ -44,8 +45,7 @@ async function expectHealthy(skuId: string) {
 }
 
 async function addStock(skuId: string, delta: number) {
-  const m = await manager();
-  await db.$transaction((tx) => adjustPhysical(tx, { skuId, mode: 'DELTA', value: delta, reason: 'test receipt', actorId: m.id }));
+  await seedPhysicalForTests(skuId, 'DELTA', delta);
 }
 
 async function releaseHold(orderId: string) {

@@ -5,6 +5,7 @@ import { writeAudit } from '@/lib/audit';
 import { parseTable, missingColumns, type TableRow } from './table';
 import { checksumOf, saveBatchPreview, type RowIssue } from './batch';
 import { lockBalances, syncAlerts } from '@/modules/inventory/inventory';
+import { createStockAdjustRequestInTx } from '@/modules/inventory/stock-adjust';
 import { getNumberSetting } from '@/lib/settings';
 import { PERMISSIONS } from '@/lib/rbac';
 
@@ -276,6 +277,7 @@ export async function commitProductImport(input: CommitInput) {
     const extractedAt = outcome.extractedAt;
     const brandCache = new Map<string, string>();
     const touchedSkuIds: string[] = [];
+    let stockRequests = 0;
 
     for (const it of outcome.items) {
       // brand & model (auto-created master data)
@@ -310,28 +312,23 @@ export async function commitProductImport(input: CommitInput) {
           });
       touchedSkuIds.push(sku.id);
 
+      // Stock is never written by an import. A change becomes a STOCK_ADJUST approval request for a different approver.
       const balances = await lockBalances(tx, [sku.id]);
-      const b = balances.get(sku.id)!;
-      const delta = it.stock - b.physicalOnHand;
-      await tx.inventoryBalance.update({
-        where: { skuId: sku.id },
-        data: {
-          physicalOnHand: it.stock,
-          version: { increment: 1 },
-          ...(extractedAt ? { sourceTimestamp: extractedAt } : {}),
-        },
-      });
-      await tx.inventoryMovement.create({
-        data: {
+      const current = balances.get(sku.id)!.physicalOnHand;
+      // Freshness is metadata, not a stock change, so it is recorded now. A stock change waits for approval.
+      if (extractedAt) await tx.inventoryBalance.update({ where: { skuId: sku.id }, data: { sourceTimestamp: extractedAt } });
+      if (it.stock !== current) {
+        await createStockAdjustRequestInTx(tx, {
           skuId: sku.id,
-          qtyDelta: delta,
-          balanceAfter: it.stock,
-          movementType: 'IMPORT_SET',
-          sourceRef: batch.id,
-          actorId: input.actorId,
-          note: extractedAt ? `import ${batch.filename} extracted ${extractedAt.toISOString()}` : `import ${batch.filename} (freshness UNKNOWN)`,
-        },
-      });
+          mode: 'SET',
+          value: it.stock,
+          reason: `Import ${batch.filename}`,
+          makerId: input.actorId,
+          idempotencyKey: `import-stock:${batch.id}:${sku.id}`,
+          sourceTimestamp: extractedAt ?? null,
+        });
+        stockRequests += 1;
+      }
     }
 
     await syncAlerts(tx, touchedSkuIds);
@@ -340,7 +337,7 @@ export async function commitProductImport(input: CommitInput) {
       action: 'import.commit',
       entityType: 'import',
       entityId: batch.id,
-      after: { type: 'PRODUCTS', rows: outcome.items.length, freshness: outcome.freshness, staleSkuCount: outcome.staleSkus.length },
+      after: { type: 'PRODUCTS', rows: outcome.items.length, freshness: outcome.freshness, staleSkuCount: outcome.staleSkus.length, stockAdjustmentRequests: stockRequests },
       reason: override?.reason ?? null,
       ip: input.ip ?? null,
     });

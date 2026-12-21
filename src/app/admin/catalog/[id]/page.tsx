@@ -315,8 +315,8 @@ export default async function AdminSkuEditor({ params }: { params: Promise<{ id:
               <div className="cat-form-grid">
                 <ApiForm
                   endpoint={`${base}/inventory/adjust`}
-                  submitLabel={L('تسجيل التعديل', 'Record adjustment')}
-                  successMessage={L('تم تسجيل التعديل.', 'Adjustment recorded.')}
+                  submitLabel={L('إرسال للاعتماد', 'Submit for approval')}
+                  successMessage={L('أُرسل التعديل للاعتماد. لن يتغير المخزون قبل موافقة مستخدم آخر.', 'Adjustment submitted for approval. Stock will not change until another user approves it.')}
                   fields={[
                     { name: 'mode', label: L('الطريقة', 'Mode'), type: 'select', required: true, options: [{ value: 'SET', label: 'SET — set physical count' }, { value: 'DELTA', label: 'DELTA — add or subtract' }], defaultValue: 'DELTA' },
                     { name: 'value', label: L('القيمة (عدد صحيح)', 'Value (integer)'), type: 'number', required: true, step: 1, help: L('مع DELTA استخدم قيمة سالبة للخصم. لا يمكن أن ينزل الفعلي تحت المحجوز.', 'With DELTA use a negative number to subtract. Physical stock cannot drop below reserved units.') },

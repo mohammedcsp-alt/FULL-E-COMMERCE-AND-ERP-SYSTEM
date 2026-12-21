@@ -93,18 +93,21 @@ export async function recordSupplierInvoice(actor: CurrentUser, raw: unknown, ip
 /** Outstanding amount of each invoice (IQD): amount minus everything already allocated to it. */
 export async function supplierBalance(actor: CurrentUser, supplierId: string) {
   requirePerm(actor, PERMISSIONS.PURCHASE_VIEW);
-  const [bills, payments, allocations] = await Promise.all([
+  const [bills, payments, allocations, credits] = await Promise.all([
     db.supplierInvoice.aggregate({ where: { supplierId }, _sum: { amountIqd: true } }),
     db.supplierPayment.aggregate({ where: { supplierId }, _sum: { amountIqd: true } }),
     db.supplierPaymentAllocation.aggregate({ where: { invoice: { supplierId } }, _sum: { amountIqd: true } }),
+    db.supplierCreditNote.aggregate({ where: { supplierId }, _sum: { amountIqd: true } }),
   ]);
   const billed = new Prisma.Decimal(bills._sum.amountIqd ?? 0);
   const paid = new Prisma.Decimal(payments._sum.amountIqd ?? 0);
   const allocated = new Prisma.Decimal(allocations._sum.amountIqd ?? 0);
+  const credited = new Prisma.Decimal(credits._sum.amountIqd ?? 0);
   return {
     billedIqd: billed.toFixed(4),
     paidIqd: paid.toFixed(4),
-    owedIqd: billed.minus(allocated).toFixed(4),
+    creditNotesIqd: credited.toFixed(4),
+    owedIqd: billed.minus(credited).minus(allocated).toFixed(4),
     advanceIqd: paid.minus(allocated).toFixed(4),
   };
 }

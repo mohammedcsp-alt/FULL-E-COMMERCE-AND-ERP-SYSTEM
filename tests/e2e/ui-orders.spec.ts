@@ -14,6 +14,7 @@ test.describe('order cancellation', () => {
 
     // 1. customer asks for cancellation with a reason
     await page.goto(orderPath);
+    await page.waitForLoadState('networkidle');
     const reasonLabel = lang === 'ar' ? 'السبب' : 'Reason';
     await page.getByLabel(new RegExp(reasonLabel)).fill('Ordered by mistake in the browser test');
     await page.getByRole('button', { name: lang === 'ar' ? 'إرسال طلب الإلغاء' : 'Send cancellation request' }).click();

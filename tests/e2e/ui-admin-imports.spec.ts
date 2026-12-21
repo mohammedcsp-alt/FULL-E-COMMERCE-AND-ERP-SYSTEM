@@ -73,7 +73,8 @@ test.describe('product import', () => {
 
     const listed = await findSkuByApi(api, sku);
     expect(listed?.sku).toBe(sku);
-    expect(listed?.physicalOnHand).toBe(12);
+    // Import stock is a request: the count only changes after a second person approves it (P5).
+    expect(listed?.physicalOnHand).toBe(0);
     await page.goto(`/admin/catalog?q=${sku}`);
     await expect(page.getByRole('cell', { name: sku, exact: true })).toBeVisible();
     await api.dispose();
@@ -115,7 +116,7 @@ test.describe('product import', () => {
     await section.getByRole('button', { name: T[lang].commit, exact: true }).click();
     expect((await firstCommit).status()).toBe(200);
     await expect(section.getByRole('status').filter({ hasText: T[lang].committed })).toBeVisible();
-    expect((await findSkuByApi(api, sku))?.physicalOnHand).toBe(5);
+    expect((await findSkuByApi(api, sku))?.physicalOnHand).toBe(0);
 
     // 2. older extraction (09:00) for the same SKU is STALE and needs a manager reason
     section = await uploadPreview(page, lang, `older-${sku}.csv`, productCsv(sku, cat.nameEn, 7, '2030-06-01T09:00:00Z'));
@@ -130,7 +131,7 @@ test.describe('product import', () => {
     await section.getByRole('button', { name: T[lang].commit, exact: true }).click();
     expect((await refused).status()).toBeGreaterThanOrEqual(400);
     await expect(section.getByRole('alert')).toContainText(/older than data already applied|manager/i);
-    expect((await findSkuByApi(api, sku))?.physicalOnHand).toBe(5);
+    expect((await findSkuByApi(api, sku))?.physicalOnHand).toBe(0);
 
     // 2b. with a reason (>= 3 characters) the commit succeeds and the older values are applied
     await reasonBox.fill('E2E manager override');
@@ -139,7 +140,8 @@ test.describe('product import', () => {
     await section.getByRole('button', { name: T[lang].commit, exact: true }).click();
     expect((await accepted).status()).toBe(200);
     await expect(section.getByRole('status').filter({ hasText: T[lang].committed })).toBeVisible();
-    expect((await findSkuByApi(api, sku))?.physicalOnHand).toBe(7);
+    // The older values are queued as a stock request; the count changes only after a second approver (P5).
+    expect((await findSkuByApi(api, sku))?.physicalOnHand).toBe(0);
     await api.dispose();
   });
 });

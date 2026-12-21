@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
-    "test:e2e": "dotenv -e .env.test -- prisma migrate deploy && dotenv -e .env.test -- tsx prisma/seed/index.ts && playwright test",
+    "test:e2e": "dotenv -e .env.test -- prisma migrate deploy && dotenv -e .env.test -- tsx prisma/seed/index.ts && dotenv -e .env.test -- tsx --conditions=react-server scripts/create-verification-accounts.ts && playwright test",
     "jobs:sweep": "dotenv -e .env -- tsx --conditions=react-server scripts/jobs-sweep.ts",
     "backup:job": "dotenv -e .env -- tsx --conditions=react-server scripts/backup-job.ts",
     "restore:test": "dotenv -e .env -- tsx --conditions=react-server scripts/restore-test.ts",

@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { BASE, MANAGER_STATE, answerDialogs, customerPlacesOrder, uniq } from './admin-helpers';
 import { SKU_IN_STOCK, langOf, setLang, type Lang } from './helpers';
+import { PrismaClient } from '@prisma/client';
 
 /**
  * Real-browser flows for internal fulfillment (picker, blind checker, manager discrepancy, packer, handover) and for
@@ -228,6 +229,28 @@ async function countLine(checker: Page, jobPath: string, s: S, count: number) {
 }
 
 /** Packer packs one parcel, finishes packing, then hands the parcel to the chosen courier. */
+/** Scans each parcel through the job page's scan form, as the handover gate requires (P4). */
+async function scanEveryParcel(packer: Page, jobPath: string) {
+  const jobId = jobPath.split('/').pop()!;
+  const prisma = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
+  try {
+    const parcels = await prisma.package.findMany({ where: { jobId }, orderBy: { packageNo: 'asc' } });
+    for (const p of parcels) {
+      const form = packer.locator('form').filter({ has: packer.locator('input[name="code"]') });
+      await form.locator('input[name="code"]').fill(p.parcelBarcode!);
+      const scanned = packer.waitForResponse((r) => r.url().includes('/parcels/scan') && r.request().method() === 'POST');
+      await form.locator('button[type="submit"]').click();
+      expect((await scanned).status()).toBe(200);
+      await packer.waitForLoadState('networkidle');
+    }
+    // Reload explicitly and wait for hydration: a click on the handover form before that is a native GET (see expectBadge).
+    await packer.goto(jobPath);
+    await packer.waitForLoadState('networkidle');
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
 async function packAndHandOver(packer: Page, jobPath: string, s: S, courier: string, u: string) {
   await packer.goto(jobPath);
   await packer.waitForLoadState('networkidle');
@@ -241,9 +264,13 @@ async function packAndHandOver(packer: Page, jobPath: string, s: S, courier: str
   await expect(packer.getByText(s.parcelAdded)).toBeVisible();
   await packer.getByRole('button', { name: s.finishPacking, exact: true }).click();
   await expectBadge(packer, 'PACKED');
+  await scanEveryParcel(packer, jobPath);
   const hand = formWith(packer, s.handover);
   await hand.locator('[name="courierId"]').selectOption({ label: courier });
+  const handRes = packer.waitForResponse((r) => r.url().includes('/handover') && r.request().method() === 'POST');
   await hand.getByRole('button', { name: s.handover, exact: true }).click();
+  const handStatus = await handRes;
+  expect(handStatus.status()).toBe(200);
   await expectBadge(packer, 'HANDED OVER');
 }
 
@@ -540,6 +567,8 @@ test.describe('fulfillment and accounting (UI)', () => {
       await expect(allocationItem).toContainText(/1,000 (IQD|د\.ع)/);
 
       // Over-allocation: one IQD more than the amount still due on the shipment is refused, visibly.
+      // The allocation form reloads on success: wait for hydration before filling again.
+      await acc.waitForLoadState('networkidle');
       const remaining = await iqd(allocationCard(acc, s, reference).locator('tr', { hasText: run.orderNumber }).locator('td.num').first());
       expect(remaining).toBe(expected - 500 - fee - 1000);
       const over = allocationCard(acc, s, reference);
@@ -685,7 +714,11 @@ test.describe('fulfillment and accounting (UI)', () => {
       // Ensures at least one NET courier shipment exists in this run, so the preview is not empty.
       await runToHandover(crew, NET_COURIER, u);
       const mgr = await crew.open(MANAGER_STATE);
-      await mgr.goto('/accounting/reports?type=couriers');
+      // Filter to this run's courier: the report lists every courier from all runs and is paginated.
+      const prisma = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
+      const courierId = (await prisma.courier.findUniqueOrThrow({ where: { name: NET_COURIER } })).id;
+      await prisma.$disconnect();
+      await mgr.goto(`/accounting/reports?type=couriers&courierId=${courierId}`);
       await expect(mgr.getByText(s.noData)).toHaveCount(0);
       await expect(mgr.locator('tr', { hasText: NET_COURIER }).first()).toBeVisible();
 

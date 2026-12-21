@@ -185,7 +185,8 @@ test.describe('file serving and upload restrictions', () => {
 
   test('admin image upload refuses SVG, HTML and oversized files; accepts a real PNG', async ({ playwright, baseURL }) => {
     const m = await playwright.request.newContext({ baseURL, storageState: MANAGER_STATE });
-    const list = await m.get('/api/v1/admin/skus?pageSize=1');
+    // Images are served only for published, active SKUs, so pick one of those.
+    const list = await m.get('/api/v1/admin/skus?pageSize=1&published=true');
     const skuId = ((await list.json()).data as Array<{ id: string }>)[0].id;
     const url = '/api/v1/admin/skus/' + skuId + '/images';
     const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');

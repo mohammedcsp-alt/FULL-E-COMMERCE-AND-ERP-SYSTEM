@@ -9,7 +9,7 @@ import path from 'node:path';
  */
 const OUT = path.resolve(__dirname, '../../docs/v3.5-purchases/verification');
 const WIDTHS = [1920, 1440, 1024, 768, 390] as const;
-const NAV_EN = ['Suppliers', 'Reordering', 'Purchase Requests', 'Requests for Quotation', 'Purchase Orders', 'Supplier Invoices'];
+const NAV_EN = ['Suppliers', 'Reorder suggestions', 'Purchase requests', 'RFQs', 'Purchase orders', 'Supplier bills', 'Purchase returns'];
 
 function shot(page: Page, name: string) {
   fs.mkdirSync(OUT, { recursive: true });
@@ -40,12 +40,12 @@ test.describe('maker (purchase.view + purchase.manage)', () => {
     await page.goto('/admin/purchasing/suppliers');
     await expect(page.getByRole('heading', { name: 'Suppliers', exact: true })).toBeVisible();
     const items = await purchasesGroupItems(page);
-    expect(items).toHaveLength(6);
+    expect(items).toHaveLength(NAV_EN.length);
     NAV_EN.forEach((label, i) => expect(items[i].startsWith(label)).toBe(true));
     const suppliersLink = page.locator('.admin-nav a[href="/admin/purchasing/suppliers"]');
     await expect(suppliersLink).toBeVisible();
-    // Five submodules are not built yet: they must be disabled, never linked to a placeholder page.
-    expect(await page.locator('.admin-nav span.admin-nav-disabled').count()).toBe(5);
+    // Every purchasing submodule is built and linked; none may be a disabled placeholder.
+    expect(await page.locator('.admin-nav span.admin-nav-disabled').count()).toBe(0);
     await shot(page, 'nav-purchases-en-1440');
   });
 

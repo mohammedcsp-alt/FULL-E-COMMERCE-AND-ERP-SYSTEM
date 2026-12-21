@@ -113,6 +113,11 @@ export default async function AdminSkuEditor({ params }: { params: Promise<{ id:
                 fields={[
                   { name: 'categoryId', label: L('الفئة', 'Category'), type: 'select', required: true, options: categoryOptions(tax.categories, locale), defaultValue: sku.categoryId },
                   { name: 'barcode', label: L('الباركود', 'Barcode'), nullable: true, help: L('فريد لكل منتج. اتركه فارغاً لإزالته.', 'Unique per product. Leave empty to clear.'), defaultValue: sku.barcode },
+                  { name: 'weightGrams', label: L('الوزن (غرام)', 'Weight (g)'), type: 'number', nullable: true, defaultValue: sku.weightGrams },
+                  { name: 'lengthMm', label: L('الطول (ملم)', 'Length (mm)'), type: 'number', nullable: true, defaultValue: sku.lengthMm },
+                  { name: 'widthMm', label: L('العرض (ملم)', 'Width (mm)'), type: 'number', nullable: true, defaultValue: sku.widthMm },
+                  { name: 'heightMm', label: L('الارتفاع (ملم)', 'Height (mm)'), type: 'number', nullable: true, defaultValue: sku.heightMm },
+                  { name: 'tags', label: L('الوسوم', 'Tags'), nullable: true, help: L('مفصولة بفواصل.', 'Comma-separated.'), defaultValue: sku.tags.join(', ') },
                   { name: 'brandId', label: L('العلامة التجارية', 'Brand'), type: 'select', nullable: true, options: tax.brands.map((b) => ({ value: b.id, label: b.name })), defaultValue: sku.brandId },
                   { name: 'modelId', label: L('الموديل', 'Model'), type: 'select', nullable: true, options: tax.models.map((m) => ({ value: m.id, label: m.name })), defaultValue: sku.modelId },
                   { name: 'qualityId', label: L('الجودة', 'Quality'), type: 'select', nullable: true, options: tax.qualities.map((q) => ({ value: q.id, label: isAr ? q.nameAr : q.nameEn })), defaultValue: sku.qualityId },

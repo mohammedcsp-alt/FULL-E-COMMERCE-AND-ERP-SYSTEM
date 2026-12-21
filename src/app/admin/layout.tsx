@@ -46,6 +46,8 @@ const PURCHASES_GROUP: NavGroup = {
   en: 'Purchases',
   items: [
     { href: '/admin/purchasing/suppliers', ar: 'الموردون', en: 'Suppliers', perm: PERMISSIONS.PURCHASE_VIEW },
+    { href: '/admin/purchasing/orders', ar: 'أوامر الشراء', en: 'Purchase orders', perm: PERMISSIONS.PURCHASE_VIEW },
+    { href: '/admin/purchasing/bills', ar: 'فواتير الموردين', en: 'Supplier bills', perm: PERMISSIONS.PURCHASE_VIEW },
     { ar: 'إعادة الطلب', en: 'Reordering', perm: PERMISSIONS.PURCHASE_VIEW },
     { ar: 'طلبات الشراء', en: 'Purchase Requests', perm: PERMISSIONS.PURCHASE_VIEW },
     { ar: 'طلبات عروض الأسعار', en: 'Requests for Quotation', perm: PERMISSIONS.PURCHASE_VIEW },

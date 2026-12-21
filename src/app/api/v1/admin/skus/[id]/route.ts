@@ -9,6 +9,11 @@ export const dynamic = 'force-dynamic';
 const skuPatchSchema = z
   .object({
     barcode: z.string().trim().max(64).nullable().optional(),
+    weightGrams: z.number().int().min(1).max(1000000).nullable().optional(),
+    lengthMm: z.number().int().min(1).max(100000).nullable().optional(),
+    widthMm: z.number().int().min(1).max(100000).nullable().optional(),
+    heightMm: z.number().int().min(1).max(100000).nullable().optional(),
+    tags: z.preprocess((v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : v), z.array(z.string().max(40)).max(20).nullable().optional()),
     categoryId: z.string().uuid().optional(),
     brandId: z.string().uuid().nullable().optional(),
     modelId: z.string().uuid().nullable().optional(),
@@ -32,6 +37,11 @@ export const GET = apiRoute<{ id: string }>(async (_req, ctx: RouteContext<{ id:
     id: detail.sku.id,
     sku: detail.sku.sku,
     barcode: detail.sku.barcode,
+    weightGrams: detail.sku.weightGrams,
+    lengthMm: detail.sku.lengthMm,
+    widthMm: detail.sku.widthMm,
+    heightMm: detail.sku.heightMm,
+    tags: detail.sku.tags,
     categoryId: detail.sku.categoryId,
     brandId: detail.sku.brandId,
     modelId: detail.sku.modelId,
@@ -57,6 +67,8 @@ export const PATCH = apiRoute<{ id: string }>(async (req, ctx: RouteContext<{ id
   const actor = requirePermission(await getCurrentUser(), PERMISSIONS.CATALOG_MANAGE);
   const { id } = await ctx.params;
   const body = await readJson(req, skuPatchSchema);
-  const updated = await updateSku(actor.id, id, body, clientIp(req));
+  const { lengthMm, widthMm, heightMm, ...rest } = body;
+  const dims = lengthMm !== undefined || widthMm !== undefined || heightMm !== undefined ? { lengthMm: lengthMm ?? null, widthMm: widthMm ?? null, heightMm: heightMm ?? null } : undefined;
+  const updated = await updateSku(actor.id, id, { ...rest, ...(dims ? { dimensionsMm: dims } : {}) }, clientIp(req));
   return ok(requestId, { id: updated.id, sku: updated.sku, published: updated.published, active: updated.active });
 });

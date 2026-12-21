@@ -10,6 +10,7 @@ import { rejectPaymentReversalInTx, reversePaymentInTx } from './payments';
 import { applyFeePaymentRequestInTx, applyFinancialAdjustmentRequestInTx } from '@/modules/accounting/service';
 import { applyDiscountOverrideInTx } from './discounts';
 import { applyStockCountInTx, rejectStockCountInTx } from '@/modules/inventory/counts';
+import { applySupplierPaymentInTx, rejectSupplierPaymentInTx } from '@/modules/purchasing/payables';
 
 /**
  * Maker–checker (V3.4 D-SAL-10). Server-side rules:
@@ -54,6 +55,11 @@ const EFFECTS: Partial<Record<ApprovalKind, Effect>> = {
   DISCOUNT_OVERRIDE: {
     apply: (tx, req, actor) => applyDiscountOverrideInTx(tx, req, actor),
     reject: noopReject,
+  },
+  // Supplier payment: created only on approval; a different purchase.approve holder decides.
+  SUPPLIER_PAYMENT: {
+    apply: (tx, req, actor) => applySupplierPaymentInTx(tx, req, actor),
+    reject: (tx, req) => rejectSupplierPaymentInTx(tx, req),
   },
   STOCK_COUNT_ADJUST: {
     apply: (tx, req, actor) => applyStockCountInTx(tx, req, actor),

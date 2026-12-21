@@ -149,6 +149,11 @@ export default async function AdminCatalog({ searchParams }: { searchParams: Pro
               fields={[
                 { name: 'sku', label: L('رمز SKU', 'SKU code'), required: true, help: L('أحرف لاتينية وأرقام و . _ - فقط (يُحوَّل إلى أحرف كبيرة).', 'Latin letters, digits and . _ - only (stored uppercase).'), dir: 'ltr' },
                 { name: 'barcode', label: L('الباركود (اختياري)', 'Barcode (optional)'), help: L('فريد لكل منتج.', 'Unique per product.'), dir: 'ltr' },
+                { name: 'weightGrams', label: L('الوزن (غرام، اختياري)', 'Weight (g, optional)'), type: 'number' },
+                { name: 'lengthMm', label: L('الطول (ملم، اختياري)', 'Length (mm, optional)'), type: 'number' },
+                { name: 'widthMm', label: L('العرض (ملم، اختياري)', 'Width (mm, optional)'), type: 'number' },
+                { name: 'heightMm', label: L('الارتفاع (ملم، اختياري)', 'Height (mm, optional)'), type: 'number' },
+                { name: 'tags', label: L('الوسوم (اختياري)', 'Tags (optional)'), help: L('مفصولة بفواصل.', 'Comma-separated.') },
                 { name: 'categoryId', label: L('الفئة', 'Category'), type: 'select', required: true, options: categoryOptions(tax.categories, g.locale) },
                 { name: 'brandId', label: L('العلامة التجارية', 'Brand'), type: 'select', options: tax.brands.map((b) => ({ value: b.id, label: b.name })) },
                 { name: 'modelId', label: L('الموديل', 'Model'), type: 'select', options: tax.models.map((m) => ({ value: m.id, label: m.name })) },

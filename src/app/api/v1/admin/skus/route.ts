@@ -11,6 +11,11 @@ export const dynamic = 'force-dynamic';
 const skuCreateSchema = z.object({
   sku: z.string().trim().min(1).max(64),
   barcode: z.string().trim().max(64).nullable().optional(),
+  weightGrams: z.number().int().min(1).max(1000000).nullable().optional(),
+  lengthMm: z.number().int().min(1).max(100000).nullable().optional(),
+  widthMm: z.number().int().min(1).max(100000).nullable().optional(),
+  heightMm: z.number().int().min(1).max(100000).nullable().optional(),
+  tags: z.preprocess((v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : v), z.array(z.string().max(40)).max(20).nullable().optional()),
   categoryId: z.string().uuid(),
   brandId: z.string().uuid().nullable().optional(),
   modelId: z.string().uuid().nullable().optional(),
@@ -36,6 +41,7 @@ export const GET = apiRoute(async (req, _ctx, requestId) => {
     ...(sp.get('categoryId') ? { categoryId: sp.get('categoryId')! } : {}),
     ...(sp.get('published') ? { published: sp.get('published') === 'true' } : {}),
     ...(q ? { OR: [{ sku: { contains: q.toUpperCase() } }, { barcode: q }, { nameEn: { contains: q, mode: 'insensitive' as const } }, { nameAr: { contains: q } }] } : {}),
+    ...(sp.get('tag') ? { tags: { has: sp.get('tag')!.trim().toLowerCase().slice(0, 40) } } : {}),
   };
   const showPrices = actor.permissions.has(PERMISSIONS.PRICE_VIEW_ADMIN);
   const [rows, total] = await Promise.all([
@@ -66,6 +72,7 @@ export const GET = apiRoute(async (req, _ctx, requestId) => {
 export const POST = apiRoute(async (req, _ctx, requestId) => {
   const actor = requirePermission(await getCurrentUser(), PERMISSIONS.CATALOG_MANAGE);
   const body = await readJson(req, skuCreateSchema);
-  const created = await createSku(actor.id, body, clientIp(req));
+  const { lengthMm, widthMm, heightMm, ...rest } = body;
+  const created = await createSku(actor.id, { ...rest, dimensionsMm: lengthMm || widthMm || heightMm ? { lengthMm: lengthMm ?? null, widthMm: widthMm ?? null, heightMm: heightMm ?? null } : null }, clientIp(req));
   return ok(requestId, { id: created.id, sku: created.sku }, { status: 201 });
 });

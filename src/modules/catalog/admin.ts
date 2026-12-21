@@ -20,6 +20,9 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export type SkuInput = {
   sku: string;
   barcode?: string | null;
+  weightGrams?: number | null;
+  dimensionsMm?: { lengthMm: number | null; widthMm: number | null; heightMm: number | null } | null;
+  tags?: string[] | null;
   categoryId: string;
   brandId?: string | null;
   modelId?: string | null;
@@ -50,6 +53,36 @@ export function normalizeBarcode(raw: string | null | undefined): string | null 
   return code;
 }
 
+export const MAX_TAGS = 20;
+const TAG_PATTERN = /^[\p{L}\p{N}_-]{1,40}$/u;
+
+/** Tags are trimmed and lowercased, de-duplicated, at most 20, letters/digits/underscore/hyphen only (Arabic allowed). */
+export function normalizeTags(raw: string[] | null | undefined): string[] {
+  if (!raw) return [];
+  const out = [...new Set(raw.map((t) => t.trim().toLowerCase()).filter(Boolean))];
+  if (out.length > MAX_TAGS) throw errors.validation(`A product can have at most ${MAX_TAGS} tags`);
+  for (const t of out) if (!TAG_PATTERN.test(t)) throw errors.validation(`Invalid tag: ${t}`);
+  return out;
+}
+
+/** Only the fields that were provided are returned, so a partial update never clears the others. */
+function physicalData(input: { weightGrams?: number | null; dimensionsMm?: SkuInput['dimensionsMm'] }) {
+  const bounded = (v: number | null | undefined, max: number, label: string) => {
+    if (v === null || v === undefined) return null;
+    if (!Number.isInteger(v) || v < 1 || v > max) throw errors.validation(`${label} must be a whole number from 1 to ${max}`);
+    return v;
+  };
+  const out: { weightGrams?: number | null; lengthMm?: number | null; widthMm?: number | null; heightMm?: number | null } = {};
+  if (input.weightGrams !== undefined) out.weightGrams = bounded(input.weightGrams, 1_000_000, 'Weight (g)');
+  if (input.dimensionsMm !== undefined) {
+    const d = input.dimensionsMm ?? { lengthMm: null, widthMm: null, heightMm: null };
+    out.lengthMm = bounded(d.lengthMm, 100_000, 'Length (mm)');
+    out.widthMm = bounded(d.widthMm, 100_000, 'Width (mm)');
+    out.heightMm = bounded(d.heightMm, 100_000, 'Height (mm)');
+  }
+  return out;
+}
+
 async function assertBarcodeFree(tx: Tx, barcode: string | null, exceptSkuId?: string) {
   if (!barcode) return;
   const other = await tx.sku.findUnique({ where: { barcode }, select: { id: true } });
@@ -64,6 +97,8 @@ async function assertCategoryExists(tx: Tx, categoryId: string) {
 export async function createSku(actorId: string, input: SkuInput, ip?: string | null) {
   const code = normalizeSkuCode(input.sku);
   const barcode = normalizeBarcode(input.barcode);
+  const physical = physicalData(input);
+  const tags = normalizeTags(input.tags);
   return db.$transaction(async (tx) => {
     if (await tx.sku.findUnique({ where: { sku: code } })) throw errors.conflict('SKU already exists');
     await assertBarcodeFree(tx, barcode);
@@ -76,6 +111,8 @@ export async function createSku(actorId: string, input: SkuInput, ip?: string | 
         data: {
           sku: code,
           barcode,
+          ...physical,
+          tags,
           categoryId: input.categoryId,
           brandId: input.brandId ?? null,
           modelId: input.modelId ?? null,
@@ -108,11 +145,15 @@ export async function updateSku(actorId: string, skuId: string, input: Partial<O
     if (!before || before.deletedAt) throw errors.notFound('SKU not found');
     if (input.categoryId) await assertCategoryExists(tx, input.categoryId);
     const barcode = input.barcode !== undefined ? normalizeBarcode(input.barcode) : undefined;
+    const physical = physicalData(input);
+    const tags = input.tags !== undefined ? normalizeTags(input.tags) : undefined;
     if (barcode !== undefined) await assertBarcodeFree(tx, barcode, skuId);
     const after = await tx.sku.update({
       where: { id: skuId },
       data: {
         ...(barcode !== undefined ? { barcode } : {}),
+        ...physical,
+        ...(tags !== undefined ? { tags } : {}),
         ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
         ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
         ...(input.modelId !== undefined ? { modelId: input.modelId } : {}),

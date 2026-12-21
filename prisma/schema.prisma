@@ -190,6 +190,8 @@ model User {
   statusHistory    AccountStatusHistory[]    @relation("statusSubject")
   priceAssignments CustomerPriceAssignment[] @relation("assignmentCustomer")
   stockCountsOpened StockCount[]      @relation("stockCountOpener")
+  supplierInvoicesCreated SupplierInvoice[] @relation("supplierInvoiceCreator")
+  supplierPaymentsCreated SupplierPayment[] @relation("supplierPaymentCreator")
   stockCountLinesCounted StockCountLine[] @relation("stockCountCounter")
   notifications    Notification[]
   addresses        Address[]
@@ -540,6 +542,13 @@ model Sku {
   sku           String    @unique @db.VarChar(64)
   /** Product barcode (EAN/UPC/internal). Unique when present; null means none assigned. */
   barcode       String?   @unique @db.VarChar(64)
+  /** Physical data: weight in grams, dimensions in millimetres. Null when unknown. */
+  weightGrams   Int?
+  lengthMm      Int?
+  widthMm       Int?
+  heightMm      Int?
+  /** Free-form merchandising tags, normalized lowercase. */
+  tags          String[]  @default([])
   categoryId    String    @db.Uuid
   brandId       String?   @db.Uuid
   modelId       String?   @db.Uuid
@@ -1343,6 +1352,7 @@ enum ApprovalKind {
   DISCOUNT_OVERRIDE
   INVOICE_VOID
   STOCK_COUNT_ADJUST
+  SUPPLIER_PAYMENT
 }
 
 enum StockCountStatus {
@@ -1745,6 +1755,8 @@ model Supplier {
 
   skuLinks        SupplierSkuLink[]
   purchaseOrders  PurchaseOrder[]
+  supplierInvoices SupplierInvoice[]
+  supplierPayments SupplierPayment[]
 
   @@map("suppliers")
 }
@@ -1804,6 +1816,7 @@ model PurchaseOrder {
   lines        PurchaseOrderLine[]
   expenses     PurchaseExpense[]
   receipts     GoodsReceipt[]
+  supplierInvoices SupplierInvoice[]
   createdBy    User                 @relation("poCreator", fields: [createdById], references: [id], onDelete: Restrict)
   approvedBy   User?                @relation("poApprover", fields: [approvedById], references: [id], onDelete: Restrict)
 
@@ -1967,4 +1980,62 @@ model StockCountLine {
 
   @@unique([countId, skuId])
   @@map("stock_count_lines")
+}
+
+/** Supplier bill (invoice from a supplier). Amount in IQD is fixed at the recorded rate. */
+model SupplierInvoice {
+  id                String   @id @default(uuid()) @db.Uuid
+  supplierId        String   @db.Uuid
+  purchaseOrderId   String?  @db.Uuid
+  supplierInvoiceNo String   @db.VarChar(80)
+  currency          String   @db.VarChar(3)
+  rateToIqd         Decimal  @db.Decimal(18, 6)
+  amountForeign     Decimal  @db.Decimal(18, 4)
+  amountIqd         Decimal  @db.Decimal(18, 4)
+  issuedOn          DateTime @db.Timestamptz(3)
+  dueOn             DateTime? @db.Timestamptz(3)
+  createdById       String   @db.Uuid
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  supplier    Supplier    @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  createdBy   User        @relation("supplierInvoiceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  allocations SupplierPaymentAllocation[]
+
+  @@unique([supplierId, supplierInvoiceNo])
+  @@map("supplier_invoices")
+}
+
+/** Payment to a supplier. Approved through maker-checker (SUPPLIER_PAYMENT). Unallocated remainder is advance credit. */
+model SupplierPayment {
+  id             String   @id @default(uuid()) @db.Uuid
+  supplierId     String   @db.Uuid
+  currency       String   @db.VarChar(3)
+  rateToIqd      Decimal  @db.Decimal(18, 6)
+  amountForeign  Decimal  @db.Decimal(18, 4)
+  amountIqd      Decimal  @db.Decimal(18, 4)
+  paidOn         DateTime @db.Timestamptz(3)
+  reference      String?  @db.VarChar(120)
+  idempotencyKey String   @unique @db.VarChar(128)
+  createdById    String   @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  supplier    Supplier    @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy   User        @relation("supplierPaymentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  allocations SupplierPaymentAllocation[]
+
+  @@map("supplier_payments")
+}
+
+model SupplierPaymentAllocation {
+  id        String  @id @default(uuid()) @db.Uuid
+  paymentId String  @db.Uuid
+  invoiceId String  @db.Uuid
+  amountIqd Decimal @db.Decimal(18, 4)
+
+  payment SupplierPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  invoice SupplierInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, invoiceId])
+  @@map("supplier_payment_allocations")
 }

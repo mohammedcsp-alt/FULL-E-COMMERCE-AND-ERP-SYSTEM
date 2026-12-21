@@ -2,9 +2,9 @@
  * Test-database safety. Every test run must prove it is pointed at the dedicated, isolated test database
  * before any write happens (spec section 12: identity check before write tests; no WMS/prod access).
  */
-export const TEST_DB_NAME = 'b2b_store_test';
+export const TEST_DB_NAME = 'supplynest_unified_test';
 export const TEST_DB_HOST = '127.0.0.1';
-export const TEST_DB_PORT = '5440';
+export const TEST_DB_PORT = '5450';
 
 export function assertTestDatabase(url: string | undefined): void {
   if (!url) throw new Error('TEST_DATABASE_URL is not set; refusing to run destructive tests');

@@ -11,7 +11,7 @@ import { createOwnerAccount, OWNER_SETTING_KEY } from '@/modules/admin/owner';
 import { freshIp, uniquePhone } from '../helpers/fixtures';
 
 /**
- * SEC-002 / SEC-004 regression tests against the TEST database (b2b_store_test, enforced by tests/setup).
+ * SEC-002 / SEC-004 regression tests against the TEST database (supplynest_unified_test, enforced by tests/setup).
  * Every fixture is uniquely named and removed afterwards.
  */
 const createdUserIds: string[] = [];

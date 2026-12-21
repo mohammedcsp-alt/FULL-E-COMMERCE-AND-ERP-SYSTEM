@@ -530,6 +530,8 @@ model Quality {
 model Sku {
   id            String    @id @default(uuid()) @db.Uuid
   sku           String    @unique @db.VarChar(64)
+  /** Product barcode (EAN/UPC/internal). Unique when present; null means none assigned. */
+  barcode       String?   @unique @db.VarChar(64)
   categoryId    String    @db.Uuid
   brandId       String?   @db.Uuid
   modelId       String?   @db.Uuid

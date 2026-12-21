@@ -1,702 +1,145 @@
 {
-  "project": "B2B-STORE V3.3",
-  "updated": "2026-11-16",
-  "source": "EXECUTION_STATE.json, V3.3 directive, repository audit at f6e1721 plus 2026-11-16 verification",
-  "status_legend": "done | pending | in_progress | blocked",
+  "project": "SupplyNest Unified ERP",
+  "updated": "2026-12-21",
   "tasks": [
     {
-      "id": "S-01",
-      "title": "Safety baseline: checkpoint tag, isolated DB, WMS untouched",
+      "id": "P01-audit",
+      "title": "Source audit and module comparison matrix",
       "dependencies": [],
-      "priority": "P0",
+      "priority": 1,
       "status": "done",
-      "acceptance": "Tag pre-v3.3-redesign exists; only b2b containers started",
-      "verification_evidence": "tag pre-v3.3-redesign on 8312471; only b2b-store-postgres started",
+      "acceptance": "Both sources inspected against code, schema and tests; matrix written",
+      "verification_evidence": "MODULE_COMPARISON_MATRIX.md; ERP repo has no business features (README); SupplyNest 182 unit + 251 integration green",
       "blocker_reason": null
     },
     {
-      "id": "D-01",
-      "title": "Design system tokens and components",
-      "dependencies": [
-        "S-01"
-      ],
-      "priority": "P0",
+      "id": "P02-project-setup",
+      "title": "New project folder, git history, isolated Postgres, local run",
+      "dependencies": ["P01-audit"],
+      "priority": 1,
       "status": "done",
-      "acceptance": "Tokens, buttons, inputs, cards, tables, pagination, drawers, responsive rules",
-      "verification_evidence": "commit fbf4394 (globals.css)",
+      "acceptance": "Project created as sibling folder; originals untouched; isolated DB; typecheck, unit, integration and build green; dev server responds",
+      "verification_evidence": "tsc exit 0; vitest 57 files / 443 tests passed; next build exit 0; GET / /catalog /login /api/health = 200 on 127.0.0.1:3300",
       "blocker_reason": null
     },
     {
-      "id": "H-01",
-      "title": "Storefront header: 3 tiers, search suggestions, mega menu, mobile menu",
-      "dependencies": [
-        "D-01"
-      ],
-      "priority": "P0",
+      "id": "P03-db-migrations",
+      "title": "Schema migration and isolation checks",
+      "dependencies": ["P02-project-setup"],
+      "priority": 1,
+      "status": "partial",
+      "acceptance": "Migrations apply cleanly to dev and test; migration status clean; restore verified on scratch DB",
+      "verification_evidence": "migrate deploy applied all 18 migrations; migrate status 'up to date'. Backup/restore not re-verified.",
+      "blocker_reason": "Restore test not yet run against this project's dev DB"
+    },
+    {
+      "id": "P05-barcodes",
+      "title": "Product barcodes (create, update, unique, search)",
+      "dependencies": ["P03-db-migrations"],
+      "priority": 2,
       "status": "done",
-      "acceptance": "Header renders for guest and customer; mobile menu toggles",
-      "verification_evidence": "commit fbf4394; docs/ui-review/home__*",
+      "acceptance": "Unique barcode per SKU; typed conflict on duplicate; audit recorded; search by barcode",
+      "verification_evidence": "tests/integration/sku-barcode.test.ts: 5 passed. Migration 20261221215103_sku_barcode.",
       "blocker_reason": null
     },
     {
-      "id": "H-02",
-      "title": "Homepage: hero, categories, brands, featured, new arrivals, recently viewed, quick order, registration, footer",
-      "dependencies": [
-        "H-01"
-      ],
-      "priority": "P0",
-      "status": "done",
-      "acceptance": "Sections render from DB/CMS; no invented claims",
-      "verification_evidence": "commits fbf4394, 83f13d4",
+      "id": "P05-barcode-ui",
+      "title": "Barcode field in admin catalog form and SKU list",
+      "dependencies": ["P05-barcodes"],
+      "priority": 3,
+      "status": "todo",
+      "acceptance": "Admin can enter and see barcode in src/app/admin/catalog/[id]",
+      "verification_evidence": null,
       "blocker_reason": null
     },
     {
-      "id": "C-01",
-      "title": "Catalog: grid, list, compact views; server-side filters; pagination; view memory",
-      "dependencies": [
-        "D-01"
-      ],
-      "priority": "P0",
-      "status": "done",
-      "acceptance": "Three views; multi-select brand, quality and attribute filters; cookie remembers view",
-      "verification_evidence": "commit fbf4394",
+      "id": "P04-staff-mfa",
+      "title": "Staff TOTP MFA (port from ERP platform/crypto/totp + identity policy)",
+      "dependencies": ["P02-project-setup"],
+      "priority": 1,
+      "status": "todo",
+      "acceptance": "Staff roles can enroll TOTP; login requires second factor for MFA-required users; tests for replay and invalid codes",
+      "verification_evidence": null,
       "blocker_reason": null
     },
     {
-      "id": "P-01",
-      "title": "Product details: gallery, specs, qualities, related, breadcrumb",
-      "dependencies": [
-        "C-01"
-      ],
-      "priority": "P0",
-      "status": "done",
-      "acceptance": "Renders for DEV-BAT-1 and DEV-TS-L-BL at en 1440",
-      "verification_evidence": "commit f886337; docs/ui-review/product__en__1440.png",
+      "id": "P11-stock-counts",
+      "title": "Stock counts and cycle counts with independent verification and discrepancy handling",
+      "dependencies": ["P03-db-migrations"],
+      "priority": 2,
+      "status": "todo",
+      "acceptance": "Count session, independent counter, variance posted as maker-checker adjustment, no negative stock",
+      "verification_evidence": null,
       "blocker_reason": null
     },
     {
-      "id": "M-01",
-      "title": "Schema v33_storefront_media (additive)",
-      "dependencies": [],
-      "priority": "P0",
-      "status": "done",
-      "acceptance": "Migration applied; existing rows preserved",
-      "verification_evidence": "prisma/migrations/20261114100120_v33_storefront_media",
+      "id": "P10-parcel-labels",
+      "title": "Parcel barcodes and shipping labels for packed packages",
+      "dependencies": ["P05-barcodes"],
+      "priority": 2,
+      "status": "todo",
+      "acceptance": "Each package gets unique parcel barcode; label printable; scan verifies package",
+      "verification_evidence": null,
       "blocker_reason": null
     },
     {
-      "id": "M-02",
-      "title": "Category images: admin upload, replace, remove; storefront display; fallback",
-      "dependencies": [
-        "M-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Upload audited; public image for active categories; letter fallback",
-      "verification_evidence": "commit 83f13d4; admin/categories/[id]/image",
+      "id": "P09-purchasing-verify",
+      "title": "Verify purchasing: requests, RFQs, supplier credit notes/payments, multi-currency",
+      "dependencies": ["P03-db-migrations"],
+      "priority": 2,
+      "status": "todo",
+      "acceptance": "Each directive item confirmed in code and tested, or added",
+      "verification_evidence": null,
       "blocker_reason": null
     },
     {
-      "id": "M-03",
-      "title": "Brand images: admin management and storefront display",
-      "dependencies": [
-        "M-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Logo tiles on homepage; admin brand image control",
-      "verification_evidence": "commit 83f13d4",
+      "id": "P06-sku-dimensions-tags",
+      "title": "SKU dimensions, weight and product tags",
+      "dependencies": ["P05-barcodes"],
+      "priority": 3,
+      "status": "todo",
+      "acceptance": "Fields stored, shown in admin, exposed to storefront; import supported",
+      "verification_evidence": null,
       "blocker_reason": null
     },
     {
-      "id": "M-04",
-      "title": "Featured products: admin marking, ordering, homepage section",
-      "dependencies": [
-        "M-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Admin toggles and order; homepage lists featured",
-      "verification_evidence": "commit 83f13d4; docs/ui-review/auth-manager-admin_merchandising__en__1440.png",
+      "id": "P13-lint",
+      "title": "Fix lint configuration so npm run lint is a real gate",
+      "dependencies": ["P02-project-setup"],
+      "priority": 3,
+      "status": "todo",
+      "acceptance": "npm run lint runs non-interactively and passes",
+      "verification_evidence": null,
+      "blocker_reason": "Pre-existing: no eslint config in project"
+    },
+    {
+      "id": "P13-e2e",
+      "title": "Playwright E2E on isolated test server and DB",
+      "dependencies": ["P05-barcode-ui"],
+      "priority": 2,
+      "status": "todo",
+      "acceptance": "Full E2E suite passes on port 3310 against supplynest_unified_test",
+      "verification_evidence": null,
       "blocker_reason": null
     },
     {
-      "id": "M-05",
-      "title": "Banners: admin description, link label, image, schedule, order",
-      "dependencies": [
-        "M-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Create and patch accept new fields; image upload per banner",
-      "verification_evidence": "commit 83f13d4",
+      "id": "P13-business-scenario",
+      "title": "Mandatory integrated scenario (directive section 20, steps 1–20) as automated test",
+      "dependencies": ["P13-e2e", "P11-stock-counts", "P10-parcel-labels"],
+      "priority": 1,
+      "status": "todo",
+      "acceptance": "All 20 steps pass in one automated run with evidence",
+      "verification_evidence": null,
       "blocker_reason": null
     },
     {
-      "id": "M-06",
-      "title": "Demo content (DEV-only): products, categories, brands, featured, banners",
-      "dependencies": [
-        "M-02",
-        "M-03",
-        "M-04",
-        "M-05"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Idempotent; DEMO tag on every image",
-      "verification_evidence": "scripts/demo; npm run demo:content",
-      "blocker_reason": null
-    },
-    {
-      "id": "T-01",
-      "title": "Automated tests for media, merchandising and banner APIs (auth, validation, public visibility)",
-      "dependencies": [
-        "M-02",
-        "M-03",
-        "M-04",
-        "M-05"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Non-image rejected; anonymous cannot write; inactive owner hidden; featured respects visibility",
-      "verification_evidence": "npx vitest run tests/integration/media-merchandising.test.ts: 9/9 passed (category/banner image auth, validation, public visibility; merchandising auth, audit, featured visibility). Fixed src/lib/api.ts multipart allow-list so singular /image upload routes accept multipart (anonymous now 401 instead of 400)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-01",
-      "title": "Cart page redesign (lines, qty, remove, totals, reorder entry)",
-      "dependencies": [
-        "D-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Empty and non-empty cart render; server rules unchanged; en and ar",
-      "verification_evidence": "docs/ui-review/auth-customer-cart__en__1440.png; auth-customer-cart__ar__390.png (no overflow); tsc clean",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-02",
-      "title": "Checkout redesign (address, shipping quote, consent, COD)",
-      "dependencies": [
-        "CU-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Quote, consent hash and idempotent COD submit unchanged; en and ar",
-      "verification_evidence": "mobile quote cards (390 en/ar captured, no swipe); 1440 table unchanged; overflow=0 at all four captures; tsc clean; financial code unchanged",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-03",
-      "title": "Quick order page (SKU and qty entry, preview, add)",
-      "dependencies": [
-        "CU-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Uses existing bulk-preview and bulk-add; nothing created until reviewed",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /quick-order; uses existing bulk-preview/bulk-add; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-04",
-      "title": "Bulk order page redesign",
-      "dependencies": [
-        "CU-03"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Paste and preview keep existing validation",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /bulk-order; same paste validation and API; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-05",
-      "title": "Excel order upload UI (eligible customers)",
-      "dependencies": [
-        "CU-04"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "File validation unchanged; row errors shown",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /bulk-order (Excel/CSV card); multipart allow-list tested; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-06",
-      "title": "Login page redesign",
-      "dependencies": [
-        "D-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Existing auth API unchanged; en and ar; 390px",
-      "verification_evidence": "Visual: docs/ui-review/{login,register,verify,recover}__{en,ar}__{1440,390}.png, overflow=0 at all widths; API endpoints and ApiForm fields unchanged; tsc clean. OTP/login flow not exercised end to end here (mock OTP; dev login currently rate-limited)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-07",
-      "title": "Registration page redesign",
-      "dependencies": [
-        "D-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Existing register API and validation unchanged",
-      "verification_evidence": "Visual: docs/ui-review/{login,register,verify,recover}__{en,ar}__{1440,390}.png, overflow=0 at all widths; API endpoints and ApiForm fields unchanged; tsc clean. OTP/login flow not exercised end to end here (mock OTP; dev login currently rate-limited)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-08",
-      "title": "OTP verification page redesign",
-      "dependencies": [
-        "CU-06"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "OTP flow unchanged; resend and expiry states",
-      "verification_evidence": "Visual: docs/ui-review/{login,register,verify,recover}__{en,ar}__{1440,390}.png, overflow=0 at all widths; API endpoints and ApiForm fields unchanged; tsc clean. OTP/login flow not exercised end to end here (mock OTP; dev login currently rate-limited)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-09",
-      "title": "Account recovery page redesign",
-      "dependencies": [
-        "CU-06"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Recovery API unchanged",
-      "verification_evidence": "Visual: docs/ui-review/{login,register,verify,recover}__{en,ar}__{1440,390}.png, overflow=0 at all widths; API endpoints and ApiForm fields unchanged; tsc clean. OTP/login flow not exercised end to end here (mock OTP; dev login currently rate-limited)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-10",
-      "title": "Customer account dashboard",
-      "dependencies": [
-        "D-01"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Summary links only to real data",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /account; overview tiles from real counts; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-11",
-      "title": "Customer profile page",
-      "dependencies": [
-        "CU-10"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Profile API unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /account/profile; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-12",
-      "title": "Order history page",
-      "dependencies": [
-        "CU-10"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Pagination and status badges",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /orders; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-13",
-      "title": "Order details page",
-      "dependencies": [
-        "CU-12"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Cancellation request and reorder entry preserved",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /orders/[id]; overflow fixed in globals.css (.layout-split minmax) and re-captured; cancellation and reorder flows in Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-14",
-      "title": "Favourites page",
-      "dependencies": [
-        "CU-10"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Uses existing favourites API",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /account/favorites; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-15",
-      "title": "Recently viewed page",
-      "dependencies": [
-        "CU-10"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Uses existing recent API",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /account/recent; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-16",
-      "title": "Cancellation request UI",
-      "dependencies": [
-        "CU-13"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Existing cancel-request API and approval rules",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) via /orders/[id]; ui-orders.spec.ts cancellation request tests in Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "CU-17",
-      "title": "Reorder UI",
-      "dependencies": [
-        "CU-13"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Existing reorder API; prices re-read at the current level",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) via /orders/[id]; ui-orders.spec.ts reorder test in Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-01",
-      "title": "Admin shell: grouped collapsible sidebar and page layout",
-      "dependencies": [
-        "D-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Grouped modules; collapsible; RTL mirrored; role-based links only",
-      "verification_evidence": "admin grouped nav (src/app/admin/layout.tsx) reviewed at en 1440 (docs/ui-review/auth-manager-admin__en__1440.png); overflow=0 on 8 admin pages; tsc clean",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-02",
-      "title": "Admin dashboard with real metrics",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Only real counts from the database; no invented statistics",
-      "verification_evidence": "dashboard live counts unchanged; area tiles reviewed at en 1440; tsc clean",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-03",
-      "title": "Admin products and SKU management redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Validation kept; server-side pagination",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/catalog and /admin/catalog/[id]; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-04",
-      "title": "Admin categories, brands and attributes redesign",
-      "dependencies": [
-        "AD-01",
-        "M-02",
-        "M-03"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Attributes per category preserved",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/categories; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-05",
-      "title": "Admin customers and approvals redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Approve, suspend and reactivate unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/customers and /admin/customers/[id]; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-06",
-      "title": "Admin price tiers redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Price history and rules unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/catalog/[id] price section (no separate price-tier page exists); Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-07",
-      "title": "Admin inventory redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Adjustments audited; quantities shown to staff only",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/inventory; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-08",
-      "title": "Admin imports redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Preview, commit and stale-file rules unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/imports; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-09",
-      "title": "Admin reservations redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Extend and release rules unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/reservations; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-10",
-      "title": "Admin orders redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Hold, lock-prep and cancellation approval unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/orders and /admin/orders/[id]; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-11",
-      "title": "Admin CMS pages and banners redesign",
-      "dependencies": [
-        "AD-01",
-        "M-05"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Publish permission rules unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/cms; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-12",
-      "title": "Admin reports redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Export paths unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/reports; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AD-13",
-      "title": "Admin roles, audit log, settings, backup and integrations redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P3",
-      "status": "done",
-      "acceptance": "Permission checks unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /admin/roles, /admin/audit, /admin/settings, /admin/backup, /admin/integrations; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "FU-01",
-      "title": "Fulfillment queue and preparation invoices redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Newest-first queue; pagination; older unfinished jobs visible",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /fulfillment (picker role); ui-fulfillment-accounting.spec.ts in Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "FU-02",
-      "title": "Picking, shortage, checking and packing redesign",
-      "dependencies": [
-        "FU-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Transitions and role separation unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /fulfillment/jobs/[id] (two jobs); ui-fulfillment-accounting.spec.ts in Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "FU-03",
-      "title": "Parcel, shipping label, courier handover and workflow history redesign",
-      "dependencies": [
-        "FU-02"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Handover rules unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /fulfillment/jobs/[id]; handover flow in Playwright E2E 112/112 passed (2026-11-16); print document unchanged by design",
-      "blocker_reason": null
-    },
-    {
-      "id": "AC-01",
-      "title": "Accounting dashboard redesign",
-      "dependencies": [
-        "AD-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Figures from existing report functions only",
-      "verification_evidence": "accounting dashboard at en 1440 (docs/ui-review/auth-manager-accounting__en__1440.png) reviewed; overflow=0; figures unchanged from existing report functions; tsc clean",
-      "blocker_reason": null
-    },
-    {
-      "id": "AC-02",
-      "title": "Accounting: invoices, COD tracking, courier accounts and agreements",
-      "dependencies": [
-        "AC-01"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Expected and collected COD kept separate",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /accounting/couriers, /accounting/customers, /accounting/remittances; Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AC-03",
-      "title": "Accounting: fees, transfers, partial settlements, balances, returns, adjustments, reversals",
-      "dependencies": [
-        "AC-02"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Both settlement methods preserved; money math unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /accounting/shipments and /accounting/shipments/[id]; collection, transfer, return, GROSS fee specs in Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "AC-04",
-      "title": "Financial reports redesign",
-      "dependencies": [
-        "AC-03"
-      ],
-      "priority": "P2",
-      "status": "done",
-      "acceptance": "Export unchanged",
-      "verification_evidence": "Captures docs/ui-review at 1920/1440/1024/768/390 in en and ar (zero horizontal overflow) for /accounting/reports and /accounting/reconciliation; export spec in Playwright E2E 112/112 passed (2026-11-16)",
-      "blocker_reason": null
-    },
-    {
-      "id": "V-01",
-      "title": "Responsive and RTL visual verification: 1920, 1440, 1024, 768, 390; en and ar; all required pages",
-      "dependencies": [
-        "CU-02",
-        "CU-13",
-        "AD-02",
-        "FU-03",
-        "AC-04"
-      ],
-      "priority": "P1",
-      "status": "done",
-      "acceptance": "Screenshots in docs/ui-review; zero overflow; defects fixed and re-captured",
-      "verification_evidence": "Captures for all required pages at 1920/1440/1024/768/390 in en and ar (460 PNGs, docs/ui-review, report via scripts/ui-review.mjs and scripts/ui-review-auth.mjs). Zero horizontal overflow on every capture except /orders/[id] at 390 ar (6px), fixed in globals.css and re-verified at 390/768 en+ar. Visual review of sampled screenshots (admin catalog 1440, accounting 1440, admin imports 390 ar, fulfillment 390 en). Known: admin side navigation scrolls inside its sticky panel; dev-only indicator visible in captures.",
-      "blocker_reason": null
-    },
-    {
-      "id": "V-02",
-      "title": "Before/after baseline from pre-v3.3-redesign tag in an isolated worktree",
-      "dependencies": [
-        "V-01"
-      ],
-      "priority": "P3",
-      "status": "blocked",
-      "acceptance": "Captured only if it runs without touching the active DB or WMS",
-      "verification_evidence": "",
-      "blocker_reason": "Before/after baseline needs a second database and app instance isolated from b2b_store_dev and WMS. Only the existing isolated test DB exists and it is used by E2E; creating another DB was not authorised. Not required for acceptance; the pre-v3.3-redesign tag preserves the baseline."
-    },
-    {
-      "id": "R-01",
-      "title": "TypeScript validation",
-      "dependencies": [
-        "V-01"
-      ],
-      "priority": "P0",
-      "status": "done",
-      "acceptance": "tsc --noEmit exits 0",
-      "verification_evidence": "npx tsc --noEmit exit 0 (2026-11-16, after all changes)",
-      "blocker_reason": null
-    },
-    {
-      "id": "R-02",
-      "title": "Vitest full suite",
-      "dependencies": [
-        "T-01"
-      ],
-      "priority": "P0",
-      "status": "done",
-      "acceptance": "All tests pass; none weakened",
-      "verification_evidence": "npx vitest run on 2026-11-16 after all changes: 31 files / 241 tests passed. Fixed interactive-transaction timeouts (D-27) so integration tests pass on the accumulated test DB; no test weakened.",
-      "blocker_reason": null
-    },
-    {
-      "id": "R-03",
-      "title": "Playwright E2E full suite",
-      "dependencies": [
-        "V-01"
-      ],
-      "priority": "P0",
-      "status": "done",
-      "acceptance": "Runs on test server 3210 with the test database; failures investigated, not hidden",
-      "verification_evidence": "npm run test:e2e on 2026-11-16 (test server 3210, test DB b2b_store_test): 112 passed, 0 failed. Spec selectors updated to the redesigned DOM (D-28); assertions unchanged.",
-      "blocker_reason": null
-    },
-    {
-      "id": "R-04",
-      "title": "Production build",
-      "dependencies": [
-        "R-01"
-      ],
-      "priority": "P0",
-      "status": "done",
-      "acceptance": "npm run build exits 0",
-      "verification_evidence": "NEXT_DIST_DIR=.next-build npx next build exit 0 on 2026-11-16 (dev server on 3200 not stopped).",
-      "blocker_reason": null
-    },
-    {
-      "id": "DOC-01",
-      "title": "Final documentation set",
-      "dependencies": [
-        "R-02",
-        "R-03",
-        "R-04"
-      ],
-      "priority": "P0",
-      "status": "done",
-      "acceptance": "Documents reflect verified evidence only; V1 history kept under docs/history/v1",
-      "verification_evidence": "docs/V33_COMPLETION_MATRIX.md, VISUAL_IMPLEMENTATION_REPORT.md, PHASE_PROGRESS.md, IMPLEMENTATION_DECISIONS.md (D-27 to D-30) updated from the verification above; V1 history kept under docs/history.",
+      "id": "P14-final-report",
+      "title": "Final verification report and local launch",
+      "dependencies": ["P13-business-scenario"],
+      "priority": 1,
+      "status": "todo",
+      "acceptance": "FINAL_VERIFICATION_REPORT.md with gate results (GATE 1–5) backed by evidence",
+      "verification_evidence": null,
       "blocker_reason": null
     }
   ]

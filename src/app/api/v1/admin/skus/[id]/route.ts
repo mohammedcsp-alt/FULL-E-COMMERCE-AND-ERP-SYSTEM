@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const skuPatchSchema = z
   .object({
+    barcode: z.string().trim().max(64).nullable().optional(),
     categoryId: z.string().uuid().optional(),
     brandId: z.string().uuid().nullable().optional(),
     modelId: z.string().uuid().nullable().optional(),
@@ -30,6 +31,7 @@ export const GET = apiRoute<{ id: string }>(async (_req, ctx: RouteContext<{ id:
   return ok(requestId, {
     id: detail.sku.id,
     sku: detail.sku.sku,
+    barcode: detail.sku.barcode,
     categoryId: detail.sku.categoryId,
     brandId: detail.sku.brandId,
     modelId: detail.sku.modelId,

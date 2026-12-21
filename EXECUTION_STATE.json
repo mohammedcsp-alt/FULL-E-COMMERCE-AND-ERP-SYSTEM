@@ -1,16 +1,27 @@
 {
-  "project": "B2B-STORE V3.3 (storefront redesign)",
-  "checkpoint": "pre-v3.3-redesign",
-  "updated": "2026-11-16",
+  "project": "SupplyNest Unified ERP",
+  "updated": "2026-12-21",
+  "lastCompletedTask": "P05-barcodes",
+  "currentCommit": "see `git log -1` (checkpoint commit: 'Unified baseline: barcodes and verified state')",
+  "currentMigration": "20261221215103_sku_barcode",
+  "activeWork": null,
   "lastVerified": {
-    "tsc": "exit 0",
-    "vitest": "241 passed (31 files)",
-    "e2e": "112 passed, 0 failed",
-    "build": "exit 0 (.next-build)",
-    "date": "2026-11-16"
+    "typecheck": "exit 0",
+    "vitest": "57 files, 443 tests passed",
+    "build": "next build exit 0",
+    "devServer": "http://127.0.0.1:3300 (/, /catalog, /login, /api/health = 200)",
+    "date": "2026-12-21"
   },
-  "blocked": [
-    "V-02"
+  "knownDefects": [
+    "npm run lint broken (no eslint config; interactive prompt)",
+    "Playwright E2E not re-run in this project",
+    "Dev server must be restarted after schema changes (Windows DLL lock on prisma generate)"
   ],
-  "nextAction": "None executable. Local inspection: dev server on 127.0.0.1:3200. Commit and open browser per the final report."
+  "blocked": [],
+  "remainingTasks": ["P05-barcode-ui", "P04-staff-mfa", "P11-stock-counts", "P10-parcel-labels", "P09-purchasing-verify", "P06-sku-dimensions-tags", "P13-lint", "P13-e2e", "P13-business-scenario", "P14-final-report"],
+  "nextExecutableTask": "P05-barcode-ui",
+  "startupCommands": [
+    "docker start unified-erp-pg",
+    "cd SUPPLYNEST-UNIFIED-ERP && PORT=3300 npm run dev"
+  ]
 }

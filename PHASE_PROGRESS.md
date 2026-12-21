@@ -1,16 +1,20 @@
-# V3.3 phase progress (storefront redesign)
+# Phase Progress
 
-Last updated: 2026-11-16. Checkpoint tag: `pre-v3.3-redesign`. Detail: `docs/V33_COMPLETION_MATRIX.md`.
+| Phase | Name | Status | Evidence |
+|---|---|---|---|
+| 01 | Source audit and comparison | Done | MODULE_COMPARISON_MATRIX.md |
+| 02 | New project creation and architecture | Done (base = SupplyNest, D-01) | Typecheck, 443 tests, build green |
+| 03 | Database consolidation and migrations | Partial | Migrations applied; restore not verified |
+| 04 | Shared authentication and permissions | Not started (staff MFA gap) | P04-staff-mfa |
+| 05 | Unified products, pricing, customers, inventory | Partial | Barcodes done; dimensions/tags/UI missing |
+| 06 | Storefront and customer-interface integration | Inherited, not re-verified in browser | Routes return 200 |
+| 07 | Sales-order integration | Inherited, covered by integration tests | Existing suite |
+| 08 | Picking, counting, invoicing, fulfillment | Partial | Stock counts missing; parcel labels missing |
+| 09 | Purchasing and supplier management | Partial | Verify P09-purchasing-verify |
+| 10 | Courier, delivery and returns | Inherited, covered by integration tests | Existing suite |
+| 11 | Finance and accounting | Partial | Inherited; no general-ledger verification |
+| 12 | Unified administrative UI | Inherited | Not browser-verified |
+| 13 | Consolidated verification | Not started | E2E not re-run |
+| 14 | Final local launch | In progress | Dev server on 3300 |
 
-- [x] Phase 0 — Safety: only `b2b-store-postgres` (127.0.0.1:5440) started; WMS containers never touched.
-- [x] Phase 1 — Design system tokens and components.
-- [x] Phase 2 — Header, homepage, footer.
-- [x] Phase 3 — Catalog views, filters, product details.
-- [x] Phase 4 — Cart, checkout, quick order, bulk and Excel order.
-- [x] Phase 5 — Login, OTP, registration, recovery, account pages, order details, cancellation, reorder.
-- [x] Phase 6 — Administration AD-01..AD-13.
-- [x] Phase 7 — Fulfillment FU-01..FU-03 and accounting AC-01..AC-04.
-- [x] Phase 8 — Visual verification: 460 captures, 5 widths, en and ar; zero overflow after one fix.
-- [x] Phase 9 — tsc exit 0; vitest 241/241; Playwright E2E 112/112; production build exit 0.
-- [x] Phase 10 — Documentation: `docs/V33_COMPLETION_MATRIX.md`, `VISUAL_IMPLEMENTATION_REPORT.md`.
-- [~] V-02 before/after baseline — blocked (needs a second isolated database; not required for acceptance).
+Detailed task status: `MASTER_TASK_QUEUE.json`. Resume point: `EXECUTION_STATE.json` → `nextExecutableTask`.

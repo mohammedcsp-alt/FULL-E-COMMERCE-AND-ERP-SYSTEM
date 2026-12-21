@@ -1,8 +1,8 @@
 {
-  "name": "b2b-store",
+  "name": "supplynest-unified-erp",
   "version": "1.0.0",
   "private": true,
-  "description": "B2B general-purpose product e-commerce platform V1 (local development)",
+  "description": "SupplyNest Unified ERP: integrated B2B e-commerce storefront, ERP operations and finance (local development)",
   "scripts": {
     "dev": "node server.mjs --dev",
     "build": "next build",

@@ -3,7 +3,7 @@
 
 $root = Split-Path -Parent $PSScriptRoot
 $DockerExe = Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\resources\bin\docker.exe'
-$Container = 'b2b-store-postgres'
+$Container = 'unified-erp-pg'
 $LogDir = Join-Path $root 'storage\logs'
 
 function Show([string]$label, [string]$value) { '{0,-28} {1}' -f ($label + ':'), $value }
@@ -22,7 +22,7 @@ if ($engine -eq 'UP') {
   $state = (& $DockerExe inspect -f '{{.State.Status}}' $Container 2>$null) -join ''
   $restart = (& $DockerExe inspect -f '{{.HostConfig.RestartPolicy.Name}}' $Container 2>$null) -join ''
   if ($state -eq 'running') {
-    & $DockerExe exec $Container pg_isready -U b2b_app -d b2b_store_dev *> $null
+    & $DockerExe exec $Container pg_isready -U b2b_app -d supplynest_unified_dev *> $null
     $pg = if ($LASTEXITCODE -eq 0) { 'accepting connections' } else { 'NOT accepting connections' }
   }
 }

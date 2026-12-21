@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 
 const skuCreateSchema = z.object({
   sku: z.string().trim().min(1).max(64),
+  barcode: z.string().trim().max(64).nullable().optional(),
   categoryId: z.string().uuid(),
   brandId: z.string().uuid().nullable().optional(),
   modelId: z.string().uuid().nullable().optional(),
@@ -34,7 +35,7 @@ export const GET = apiRoute(async (req, _ctx, requestId) => {
     deletedAt: null,
     ...(sp.get('categoryId') ? { categoryId: sp.get('categoryId')! } : {}),
     ...(sp.get('published') ? { published: sp.get('published') === 'true' } : {}),
-    ...(q ? { OR: [{ sku: { contains: q.toUpperCase() } }, { nameEn: { contains: q, mode: 'insensitive' as const } }, { nameAr: { contains: q } }] } : {}),
+    ...(q ? { OR: [{ sku: { contains: q.toUpperCase() } }, { barcode: q }, { nameEn: { contains: q, mode: 'insensitive' as const } }, { nameAr: { contains: q } }] } : {}),
   };
   const showPrices = actor.permissions.has(PERMISSIONS.PRICE_VIEW_ADMIN);
   const [rows, total] = await Promise.all([

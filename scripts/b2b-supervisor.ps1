@@ -2,7 +2,7 @@
 #
 # Keeps the local stack running without Claude Code, VS Code or any terminal being open:
 #   1. Docker Desktop engine          (started if not running; waited on up to 180 s)
-#   2. PostgreSQL container           b2b-store-postgres ONLY (started if stopped; pg_isready checked)
+#   2. PostgreSQL container           unified-erp-pg ONLY (started if stopped; pg_isready checked)
 #   3. Application on 127.0.0.1:3200  (started after the DB is ready; restarted after 3 failed /api/health probes)
 #
 # It never recreates or resets containers, never deletes volumes, never runs migrations and never touches the WMS
@@ -30,9 +30,9 @@ $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$Container = 'b2b-store-postgres'
+$Container = 'unified-erp-pg'
 $DbUser = 'b2b_app'
-$DbName = 'b2b_store_dev'
+$DbName = 'supplynest_unified_dev'
 $Port = 3200
 $AppUrl = "http://127.0.0.1:$Port"
 $DockerExe = Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\resources\bin\docker.exe'

@@ -19,6 +19,7 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export type SkuInput = {
   sku: string;
+  barcode?: string | null;
   categoryId: string;
   brandId?: string | null;
   modelId?: string | null;
@@ -38,6 +39,23 @@ export function normalizeSkuCode(raw: string): string {
   return code;
 }
 
+/** Barcodes are trimmed and must be 4–64 letters, digits, '.', '_' or '-'. An empty value clears the barcode. */
+export function normalizeBarcode(raw: string | null | undefined): string | null {
+  if (raw === null || raw === undefined) return null;
+  const code = raw.trim();
+  if (code === '') return null;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$/.test(code)) {
+    throw errors.validation('Barcode must be 4–64 characters: letters, digits, . _ -');
+  }
+  return code;
+}
+
+async function assertBarcodeFree(tx: Tx, barcode: string | null, exceptSkuId?: string) {
+  if (!barcode) return;
+  const other = await tx.sku.findUnique({ where: { barcode }, select: { id: true } });
+  if (other && other.id !== exceptSkuId) throw errors.conflict('Barcode is already assigned to another SKU');
+}
+
 async function assertCategoryExists(tx: Tx, categoryId: string) {
   const c = await tx.category.findFirst({ where: { id: categoryId, deletedAt: null } });
   if (!c) throw errors.validation('Category does not exist or is deleted');
@@ -45,8 +63,10 @@ async function assertCategoryExists(tx: Tx, categoryId: string) {
 
 export async function createSku(actorId: string, input: SkuInput, ip?: string | null) {
   const code = normalizeSkuCode(input.sku);
+  const barcode = normalizeBarcode(input.barcode);
   return db.$transaction(async (tx) => {
     if (await tx.sku.findUnique({ where: { sku: code } })) throw errors.conflict('SKU already exists');
+    await assertBarcodeFree(tx, barcode);
     await assertCategoryExists(tx, input.categoryId);
     // Two administrators can pass the findUnique check at the same moment. The unique index decides the winner; the
     // loser gets the same typed conflict as the normal duplicate path, not a raw database error.
@@ -55,6 +75,7 @@ export async function createSku(actorId: string, input: SkuInput, ip?: string | 
       created = await tx.sku.create({
         data: {
           sku: code,
+          barcode,
           categoryId: input.categoryId,
           brandId: input.brandId ?? null,
           modelId: input.modelId ?? null,
@@ -69,11 +90,14 @@ export async function createSku(actorId: string, input: SkuInput, ip?: string | 
         },
       });
     } catch (err) {
-      if ((err as { code?: string }).code === 'P2002') throw errors.conflict('SKU already exists');
+      if ((err as { code?: string }).code === 'P2002') {
+        const target = String((err as { meta?: { target?: unknown } }).meta?.target ?? '');
+        throw errors.conflict(target.includes('barcode') ? 'Barcode is already assigned to another SKU' : 'SKU already exists');
+      }
       throw err;
     }
     await tx.inventoryBalance.create({ data: { skuId: created.id } });
-    await writeAudit(tx, { actorId, action: 'sku.create', entityType: 'sku', entityId: created.id, after: { sku: code }, ip: ip ?? null });
+    await writeAudit(tx, { actorId, action: 'sku.create', entityType: 'sku', entityId: created.id, after: { sku: code, barcode }, ip: ip ?? null });
     return created;
   });
 }
@@ -83,9 +107,12 @@ export async function updateSku(actorId: string, skuId: string, input: Partial<O
     const before = await tx.sku.findUnique({ where: { id: skuId } });
     if (!before || before.deletedAt) throw errors.notFound('SKU not found');
     if (input.categoryId) await assertCategoryExists(tx, input.categoryId);
+    const barcode = input.barcode !== undefined ? normalizeBarcode(input.barcode) : undefined;
+    if (barcode !== undefined) await assertBarcodeFree(tx, barcode, skuId);
     const after = await tx.sku.update({
       where: { id: skuId },
       data: {
+        ...(barcode !== undefined ? { barcode } : {}),
         ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
         ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
         ...(input.modelId !== undefined ? { modelId: input.modelId } : {}),
@@ -104,8 +131,8 @@ export async function updateSku(actorId: string, skuId: string, input: Partial<O
       action: 'sku.update',
       entityType: 'sku',
       entityId: skuId,
-      before: { nameEn: before.nameEn, published: before.published, active: before.active, categoryId: before.categoryId },
-      after: { nameEn: after.nameEn, published: after.published, active: after.active, categoryId: after.categoryId },
+      before: { nameEn: before.nameEn, published: before.published, active: before.active, categoryId: before.categoryId, barcode: before.barcode },
+      after: { nameEn: after.nameEn, published: after.published, active: after.active, categoryId: after.categoryId, barcode: after.barcode },
       ip: ip ?? null,
     });
     return after;

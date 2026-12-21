@@ -72,22 +72,22 @@ describe('rolePermissionChangeDenial (editing a role)', () => {
 
 describe('credential sheet gate (SEC-005)', () => {
   it('writes only when the target is the development database', () => {
-    expect(shouldWriteCredentialSheet('postgresql://u:p@127.0.0.1:5440/b2b_store_dev?schema=public')).toBe(true);
+    expect(shouldWriteCredentialSheet('postgresql://u:p@127.0.0.1:5450/supplynest_unified_dev?schema=public')).toBe(true);
   });
 
   it('never writes for the automated test database', () => {
-    expect(shouldWriteCredentialSheet('postgresql://u:p@127.0.0.1:5440/b2b_store_test?schema=public')).toBe(false);
+    expect(shouldWriteCredentialSheet('postgresql://u:p@127.0.0.1:5450/supplynest_unified_test?schema=public')).toBe(false);
   });
 
   it('never writes for any other or missing database', () => {
-    expect(shouldWriteCredentialSheet('postgresql://u:p@127.0.0.1:5440/b2b_store_uat?schema=public')).toBe(false);
+    expect(shouldWriteCredentialSheet('postgresql://u:p@127.0.0.1:5450/supplynest_unified_uat?schema=public')).toBe(false);
     expect(shouldWriteCredentialSheet('postgresql://u:p@127.0.0.1:5432/postgres')).toBe(false);
     expect(shouldWriteCredentialSheet(undefined)).toBe(false);
     expect(shouldWriteCredentialSheet('not a url')).toBe(false);
   });
 
   it('extracts the database name from a URL', () => {
-    expect(databaseNameOf('postgresql://u:p@h:1/b2b_store_dev?x=1')).toBe('b2b_store_dev');
+    expect(databaseNameOf('postgresql://u:p@h:1/supplynest_unified_dev?x=1')).toBe('supplynest_unified_dev');
     expect(databaseNameOf('postgresql://u:p@h:1/')).toBeNull();
   });
 });

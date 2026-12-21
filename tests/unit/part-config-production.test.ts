@@ -9,7 +9,7 @@ const SAVED = { ...process.env };
 async function loadWith(env: Record<string, string | undefined>) {
   vi.resetModules();
   for (const k of Object.keys(process.env)) delete process.env[k];
-  Object.assign(process.env, SAVED, { DATABASE_URL: 'postgresql://u:p@127.0.0.1:5440/b2b_store_test', APP_SECRET: 'x'.repeat(40) });
+  Object.assign(process.env, SAVED, { DATABASE_URL: 'postgresql://u:p@127.0.0.1:5450/supplynest_unified_test', APP_SECRET: 'x'.repeat(40) });
   for (const [k, v] of Object.entries(env)) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;

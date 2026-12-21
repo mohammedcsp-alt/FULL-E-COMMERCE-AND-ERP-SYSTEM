@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { currentLocale, localized } from '@/lib/i18n';
 import { getCurrentUser } from '@/lib/session';
@@ -121,6 +122,8 @@ const GROUPS: NavGroup[] = [
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const locale = await currentLocale();
   const user = await getCurrentUser();
+  // Staff who still owe MFA (not enrolled, or this session has not passed a code) are sent to enrollment first.
+  if (user?.mfaPending) redirect('/account/mfa');
   if (!user || !user.permissions.has(PERMISSIONS.ADMIN_ACCESS)) return <>{children}</>;
   const label = localized(locale, 'قائمة الإدارة', 'Administration menu');
   const groups = [SALES_GROUP, PURCHASES_GROUP, ...GROUPS]

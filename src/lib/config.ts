@@ -18,6 +18,8 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   OTP_PROVIDER: z.enum(['mock', 'sms']).default('mock'),
+  /** Staff authenticator policy. Production is always 'required' regardless of this value (see staffMfaRequired). */
+  STAFF_MFA_POLICY: z.enum(['required', 'optional']).optional(),
   /** Development outbox: the mock adapter records the latest code per phone in DEV_OTP_DIR. Optional; see devOtpOutboxEnabled. */
   DEV_OTP_OUTBOX: z.enum(['true', 'false']).optional(),
   DEV_OTP_DIR: z.string().default('./storage/dev-otp'),
@@ -49,6 +51,11 @@ export const config = Object.freeze({
   isProduction: parsed.data.NODE_ENV === 'production',
   /** On by default only in development; never in production or test unless explicitly set to true outside production. */
   DEV_OTP_OUTBOX: parsed.data.DEV_OTP_OUTBOX === undefined ? parsed.data.NODE_ENV === 'development' : parsed.data.DEV_OTP_OUTBOX === 'true',
+  /**
+   * Staff MFA is mandatory in production. Outside production it is required only when STAFF_MFA_POLICY=required.
+   * Enforcement: a staff account without an enrolled authenticator, or a session that did not pass MFA, gets no permissions.
+   */
+  staffMfaRequired: parsed.data.NODE_ENV === 'production' || parsed.data.STAFF_MFA_POLICY === 'required',
   /** Mock OTP is only ever allowed outside production. */
   otpMockEnabled: parsed.data.OTP_PROVIDER === 'mock',
   /** Normalised origins from APP_TRUSTED_ORIGINS. Each entry is validated: only http(s) origins without a path. */

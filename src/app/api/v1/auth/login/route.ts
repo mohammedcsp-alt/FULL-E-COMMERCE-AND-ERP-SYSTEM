@@ -14,7 +14,7 @@ export const POST = apiRoute(async (req, _ctx, requestId) => {
   const ip = clientIp(req);
   const user = await authenticate({ phone: body.phone, password: body.password, ip, portal: body.portal, totpCode: body.totpCode || undefined });
 
-  const { token, expiresAt } = await createSession(user.id, req.headers.get('user-agent'));
+  const { token, expiresAt } = await createSession(user.id, req.headers.get('user-agent'), user.mfaVerified ? new Date() : null);
   (await cookies()).set(SESSION_COOKIE, token, sessionCookieOptions(expiresAt, requestScheme(req)));
   await writeAudit(db, { actorId: user.id, action: 'auth.login', entityType: 'user', entityId: user.id, ip });
 

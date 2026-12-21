@@ -12,6 +12,6 @@ export const POST = apiRoute(async (req, _ctx, requestId) => {
   const me = await getCurrentUser();
   if (!me) throw errors.unauthorized();
   const body = await readJson(req, schema);
-  await confirmEnrollment(me.id, body.code, clientIp(req));
-  return ok(requestId, { enabled: true });
+  const { recoveryCodes } = await confirmEnrollment(me.id, body.code, clientIp(req), me.sessionId);
+  return ok(requestId, { enabled: true, recoveryCodes });
 });

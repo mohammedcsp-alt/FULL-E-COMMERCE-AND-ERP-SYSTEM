@@ -30,6 +30,7 @@ function staff(permissions: string[]): CurrentUser {
     priceLevelCode: null,
     permissions: new Set(permissions),
     sessionId: 'unit',
+    mfaPending: false,
   };
 }
 

@@ -19,7 +19,23 @@ export type CurrentUser = {
   priceLevelCode: string | null;
   permissions: ReadonlySet<string>;
   sessionId: string;
+  /** Staff MFA is required and this session has not completed it: permissions are empty until it does. */
+  mfaPending: boolean;
 };
+
+/**
+ * Session-level MFA enforcement. Pending when staff MFA is required and either the account has no enrolled authenticator
+ * or this session did not pass a code at sign-in (or enrollment). Pure so the rule can be tested directly.
+ */
+export function mfaPending(
+  user: { userType: UserType; mfaEnabledAt: Date | null },
+  sessionMfaVerifiedAt: Date | null,
+  required: boolean,
+): boolean {
+  if (user.userType !== 'STAFF' || !required) return false;
+  if (!user.mfaEnabledAt) return true;
+  return sessionMfaVerifiedAt === null;
+}
 
 /** Customers see prices and may order only when ACTIVE (CUSTOMER-006, T005). */
 export function canSeePrices(user: CurrentUser | null): boolean {
@@ -75,7 +91,7 @@ export async function currentUserForToken(token: string | undefined): Promise<Cu
 
   const session = await db.session.findUnique({ where: { tokenHash: sha256(token) } });
   if (!session || session.revokedAt || session.expiresAt.getTime() < Date.now()) return null;
-  return loadCurrentUserByUserId(session.userId, session.id);
+  return loadCurrentUserByUserId(session.userId, session.id, session.mfaVerifiedAt);
 }
 
 const USER_INCLUDE = {
@@ -84,11 +100,12 @@ const USER_INCLUDE = {
 } as const;
 
 /** Resolves a user with live status, price level and effective permissions (roles → permissions). */
-export async function loadCurrentUserByUserId(userId: string, sessionId = 'internal'): Promise<CurrentUser | null> {
+export async function loadCurrentUserByUserId(userId: string, sessionId = 'internal', mfaVerifiedAt: Date | null = null): Promise<CurrentUser | null> {
   const u = await db.user.findUnique({ where: { id: userId }, include: USER_INCLUDE });
   if (!u) return null;
+  const pending = mfaPending(u, mfaVerifiedAt, config.staffMfaRequired);
   const permissions = new Set<string>();
-  for (const ur of u.userRoles) for (const rp of ur.role.permissions) permissions.add(rp.permission.code);
+  if (!pending) for (const ur of u.userRoles) for (const rp of ur.role.permissions) permissions.add(rp.permission.code);
   return {
     id: u.id,
     phone: u.phone,
@@ -99,15 +116,20 @@ export async function loadCurrentUserByUserId(userId: string, sessionId = 'inter
     priceLevelCode: u.customerProfile?.priceLevel?.code ?? null,
     permissions,
     sessionId,
+    mfaPending: pending,
   };
 }
 
 /** Creates a server-side session row and returns the raw token (only the hash is stored). */
-export async function createSession(userId: string, userAgent: string | null): Promise<{ token: string; expiresAt: Date }> {
+export async function createSession(
+  userId: string,
+  userAgent: string | null,
+  mfaVerifiedAt: Date | null = null,
+): Promise<{ token: string; expiresAt: Date }> {
   const token = newToken();
   const expiresAt = new Date(Date.now() + config.SESSION_HOURS * 3600 * 1000);
   await db.session.create({
-    data: { userId, tokenHash: sha256(token), expiresAt, userAgent: userAgent?.slice(0, 255) ?? null },
+    data: { userId, tokenHash: sha256(token), expiresAt, userAgent: userAgent?.slice(0, 255) ?? null, mfaVerifiedAt },
   });
   return { token, expiresAt };
 }

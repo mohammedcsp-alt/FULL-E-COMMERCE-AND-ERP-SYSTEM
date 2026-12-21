@@ -185,9 +185,9 @@ export async function authenticate(input: { phone: string; password: string; ip:
     throw errors.forbidden('Staff accounts sign in through Admin Login.');
   }
   // Staff with an active authenticator must also present a current, unused code.
-  await requireSignInCode(user, input.totpCode, input.ip);
+  const { mfaVerified } = await requireSignInCode(user, input.totpCode, input.ip);
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-  return user;
+  return { ...user, mfaVerified };
 }
 
 /** Access recovery (AUTH-04): OTP to the verified phone, then password reset that revokes sessions. */

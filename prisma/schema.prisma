@@ -232,6 +232,7 @@ model User {
   stockAdjustmentsMade     StockAdjustment[] @relation("stockAdjustMaker")
   stockAdjustmentsChecked  StockAdjustment[] @relation("stockAdjustChecker")
   parcelsScanned Package[] @relation("parcelScanner")
+  recoveryCodes  StaffRecoveryCode[]
 }
 
 model CustomerProfile {
@@ -335,6 +336,8 @@ model Session {
   revokedAt DateTime? @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   userAgent String?   @db.VarChar(255)
+  /** Set when this session passed a staff authenticator or recovery code at sign-in (or enrollment). */
+  mfaVerifiedAt DateTime? @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -2308,4 +2311,19 @@ model StockAdjustment {
   @@unique([approvalRequestId, skuId])
   @@index([skuId, createdAt])
   @@map("stock_adjustments")
+}
+
+/** Single-use staff MFA recovery codes. Only a keyed hash is stored; the plaintext is shown once at generation. */
+model StaffRecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String    @db.VarChar(128)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@index([userId, usedAt])
+  @@map("staff_recovery_codes")
 }

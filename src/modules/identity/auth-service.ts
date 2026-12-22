@@ -169,6 +169,8 @@ export async function authenticate(input: { phone: string; password: string; ip:
   const valid = user ? await verifyPassword(input.password, user.passwordHash) : false;
   if (!user || !valid) throw errors.unauthorized('Incorrect phone number or password');
   if (user.status === 'REJECTED') throw errors.forbidden('This account was not approved');
+  // CUST-GRID: accounts moved to the deleted view cannot sign in until restored.
+  if (user.deletedAt) throw errors.forbidden('This account is not available');
   if (user.userType === 'CUSTOMER' && user.status === 'REGISTERED') {
     throw errors.forbidden('Verify your phone number to continue');
   }

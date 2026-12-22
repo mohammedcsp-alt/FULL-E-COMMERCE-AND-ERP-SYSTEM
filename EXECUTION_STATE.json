@@ -1,9 +1,9 @@
 {
   "project": "SupplyNest Unified ERP",
   "updated": "2026-12-22",
-  "lastCompletedTask": "P13-business-scenario / P14-final-report",
+  "lastCompletedTask": "CUST-GRID (Customers module, 01-Customers.docx)",
   "currentCommit": "934e16a",
-  "currentMigration": "20261221235000_staff_mfa_recovery",
+  "currentMigration": "20261222120000_customer_grid",
   "activeWork": null,
   "lastVerified": {
     "typecheck": "exit 0 at 934e16a",
@@ -11,7 +11,8 @@
     "vitest": "71 files, 519 tests passed at 934e16a",
     "build": "next build exit 0 at 934e16a",
     "playwright": "npm run test:e2e: 139 passed at 934e16a",
-    "date": "2026-12-22"
+    "date": "2026-12-22",
+    "customers_grid": "CUST-GRID: tsc exit 0, eslint exit 0 on changed files; vitest tests/unit 23 files passed; tests/unit/customer-grid.test.ts 17 passed; browser smoke 20/20 passed with 0 console errors (sign-in via dev Manager)"
   },
   "knownDefects": [
     "Staff MFA recovery: if phone and all recovery codes are lost, there is no in-app recovery; operator DB reset is required (not implemented)",
@@ -22,7 +23,7 @@
   ],
   "blocked": [],
   "remainingTasks": [
-    "Owner manual acceptance of storefront and admin on 127.0.0.1:3300",
+    "Next module: owner provides the next UPDATE_REQUIREMENTS document",
     "Real-data migration from b2b_store_dev (DEFERRED by owner decision)",
     "Push or deploy (not authorized)"
   ],
@@ -32,7 +33,19 @@
     "cd SUPPLYNEST-UNIFIED-ERP && PORT=3300 npm run dev"
   ],
   "incidents": [
-    "2026-12-22: first test:e2e run lacked DATABASE_URL in .env.test, so migrate and seed targeted supplynest_unified_dev (passwords of seeded accounts reset to the dev password). Fixed by adding DATABASE_URL to .env.test (local, gitignored)."
+    "2026-12-22: first test:e2e run lacked DATABASE_URL in .env.test, so migrate and seed targeted supplynest_unified_dev (passwords of seeded accounts reset to the dev password). Fixed by adding DATABASE_URL to .env.test (local, gitignored).",
+    "2026-12-22: customers grid browser smoke runs (about 8) created synthetic test customers in supplynest_unified_dev (phones 0770xxxxxxx, names Smoke Customer / Imported Smoke). Audit rows are append-only and remain. Not yet cleaned up."
   ],
-  "realDataMigration": "DEFERRED (owner decision): migrate b2b_store_dev records only after the unified app is completed, tested and manually accepted. Do not read/copy/modify/delete original records."
+  "realDataMigration": "DEFERRED (owner decision): migrate b2b_store_dev records only after the unified app is completed, tested and manually accepted. Do not read/copy/modify/delete original records.",
+  "currentModule": {
+    "name": "Customers (CUST-GRID)",
+    "document": "FULL E-COMMERCE AND ERP SYSTEM/UPDATE_REQUIREMENTS/01-Customers.docx",
+    "status": "complete with blockers listed below",
+    "workingPage": "http://127.0.0.1:3300/admin/customers"
+  },
+  "customersBlockers": [
+    "Price slider (شريحة السعر) is not in the data model; column and field not implemented. Owner must define its meaning.",
+    "Staff-created customers get an unguessable password; no reset/invite flow exists, so they cannot sign in until credentials are issued. Owner must choose the flow.",
+    "Customer categories (التصنيف) table exists but has no management screen; the dropdown shows only None until categories are created in the database."
+  ]
 }

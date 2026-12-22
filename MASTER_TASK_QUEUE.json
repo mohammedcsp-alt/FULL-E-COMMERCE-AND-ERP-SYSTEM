@@ -217,6 +217,16 @@
       "status": "done",
       "acceptance": "Mandatory staff MFA in production with recovery codes and session enforcement (P6)",
       "verification_evidence": "70d92cf; staff-mfa-recovery tests. Production always required; dev/test optional via STAFF_MFA_POLICY"
+    },
+    {
+      "id": "CUST-GRID",
+      "title": "Customers module per 01-Customers.docx (grid, add/edit form, filters, column control, archive/restore, CSV import)",
+      "dependencies": [],
+      "priority": 1,
+      "status": "done-with-blockers",
+      "acceptance": "Screens follow screenshots 1-4; create/edit/archive/restore/import work; permissions enforced; migration applied; deleted accounts cannot sign in",
+      "verification_evidence": "tsc 0; eslint 0; vitest unit 23 files; customer-grid unit 17 tests; browser smoke 20/20 with 0 console errors; live DB drift check: none",
+      "blocker_reason": "price slider not defined; staff-created credentials flow not defined; categories have no management screen"
     }
   ]
 }

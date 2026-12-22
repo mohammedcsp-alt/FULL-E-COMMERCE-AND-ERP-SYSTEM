@@ -183,8 +183,13 @@ model User {
   mfaLastStep     Int?
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  /** Soft delete for customer accounts (CUST grid "deleted" view). Null = active record. */
+  deletedAt       DateTime?     @db.Timestamptz(3)
+  /** Customer display code (e.g. 10604). Assigned from customer_code_seq; null for staff accounts. */
+  customerCode    Int?          @unique
 
   customerProfile  CustomerProfile?
+  customerContacts CustomerContact[]
   sessions         Session[]
   userRoles        UserRole[]
   otpChallenges    OtpChallenge[]
@@ -243,11 +248,55 @@ model CustomerProfile {
   businessIdentityLocked Boolean  @default(false)
   currentPriceLevelId    String?  @db.Uuid
   createdAt              DateTime @default(now()) @db.Timestamptz(3)
+  /** Customer-grid fields (CUST-GRID). All optional; empty means "not provided". */
+  reference              String?  @db.VarChar(80)
+  companyEmail           String?  @db.VarChar(160)
+  companyPhone1          String?  @db.VarChar(20)
+  companyPhone2          String?  @db.VarChar(20)
+  countryCode            String   @default("IQ") @db.VarChar(2)
+  governorateId          String?  @db.Uuid
+  addressLine            String?  @db.VarChar(500)
+  latitude               Decimal? @db.Decimal(9, 6)
+  longitude              Decimal? @db.Decimal(9, 6)
+  notes                  String?  @db.VarChar(1000)
+  categoryId             String?  @db.Uuid
 
-  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  priceLevel PriceLevel? @relation(fields: [currentPriceLevelId], references: [id])
+  user        User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  priceLevel  PriceLevel?       @relation(fields: [currentPriceLevelId], references: [id])
+  governorate Governorate?      @relation(fields: [governorateId], references: [id])
+  category    CustomerCategory? @relation(fields: [categoryId], references: [id])
 
+  @@index([categoryId])
+  @@index([governorateId])
   @@map("customer_profiles")
+}
+
+model CustomerCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique @db.VarChar(40)
+  name      String   @db.VarChar(120)
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  profiles CustomerProfile[]
+
+  @@map("customer_categories")
+}
+
+model CustomerContact {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @db.Uuid
+  name       String   @db.VarChar(120)
+  phone      String?  @db.VarChar(20)
+  email      String?  @db.VarChar(160)
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  customer User @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId])
+  @@map("customer_contacts")
 }
 
 model AccountStatusHistory {
@@ -387,6 +436,7 @@ model Governorate {
   sortOrder Int     @default(0)
 
   areas             DeliveryArea[]
+  customerProfiles  CustomerProfile[]
   addresses         Address[]
   rules             ShippingRateRule[]
   courierAgreements CourierAgreement[]

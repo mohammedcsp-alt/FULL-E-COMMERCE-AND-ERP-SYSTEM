@@ -18,3 +18,9 @@
 | 14 | Final local launch | In progress | Dev server on 3300 |
 
 Detailed task status: `MASTER_TASK_QUEUE.json`. Resume point: `EXECUTION_STATE.json` → `nextExecutableTask`.
+
+## CUST-GRID — Customers module (2026-12-22)
+- Status: complete with three owner-decision blockers (price slider definition, staff-created credentials flow, category management screen).
+- Migration `20261222120000_customer_grid`; live DB matches schema (drift check: none).
+- Verification: tsc 0, eslint 0, vitest unit 23 files passed, customer-grid unit tests 17 passed, browser smoke 20/20 with 0 console errors.
+- Working page: http://127.0.0.1:3300/admin/customers

@@ -37,3 +37,19 @@ Decisions are numbered and not revisited without a new entry.
 
 ## D-08 — Scope honesty
 - The directive lists 14 phases. Verified gaps are listed in `MODULE_COMPARISON_MATRIX.md` and `MASTER_TASK_QUEUE.json`. Nothing is marked complete without test or HTTP evidence.
+
+## D-09 — Customers module (CUST-GRID, 01-Customers.docx)
+- Customer code `users.customerCode` from `customer_code_seq` (start 10000); existing customers numbered by creation order in the migration. Staff accounts have no code.
+- Soft delete via `users.deletedAt`. Only non-ACTIVE customers can be moved to the deleted view (suspend first). Archiving revokes live sessions. Authentication rejects deleted accounts (`auth-service.authenticate`).
+- Creating a customer as ACTIVE also needs `customer.approve`, mirroring approval; a price level is required. Creating or importing otherwise starts REGISTERED/APPROVAL_PENDING.
+- Login phone is normalized to +964 (same normalizer as sign-in) and is not editable from the form. Company phones use the general digit format.
+- Country is Iraq only (`countryCode` default IQ). City is the active governorate list.
+- Public identifier column shows the user UUID (assumption: "المعرّف العام" was not defined in the document).
+- Price slider (شريحة السعر) is not implemented: not in the data model. Blocker for the owner.
+- Staff-created accounts get an unguessable password hash; no reset or invite flow exists, so these customers cannot sign in until credentials are issued. Blocker for the owner.
+- CSV import: all rows validated first (all-or-nothing); existing phones skipped; imported accounts start REGISTERED and need approval; max 500 rows.
+- New permissions `customer.create` and `customer.delete`; granted to MANAGER by default (run `npm run rbac:sync` on existing databases).
+- Column preferences are stored in the browser (localStorage), not in the database; no user-preference table exists.
+- Date filters use Asia/Baghdad boundaries (UTC+3); end times run to the last millisecond of the minute.
+- Client-side labels are plain strings from the server; functions are built in the browser (Next.js cannot pass functions to client components).
+- Hydration warning seen in browser smoke runs was caused by Playwright screenshots taken during hydration (caret-color injection), not by app code; resolved by waiting for network idle before screenshots.

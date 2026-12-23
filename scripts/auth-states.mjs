@@ -7,7 +7,7 @@ import { request } from '@playwright/test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-export const BASE = process.env.UI_BASE ?? 'http://127.0.0.1:3200';
+export const BASE = process.env.UI_BASE ?? 'http://127.0.0.1:3300';
 export const AUTH_DIR = path.resolve('storage/auth');
 
 // Phones come from prisma/seed (synthetic development accounts; see DEV-CREDENTIALS.local.md).

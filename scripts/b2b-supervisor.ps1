@@ -1,9 +1,9 @@
-# B2B-STORE supervisor (Windows 11, per-user).
+# SupplyNest Unified ERP supervisor (Windows 11, per-user).
 #
 # Keeps the local stack running without Claude Code, VS Code or any terminal being open:
 #   1. Docker Desktop engine          (started if not running; waited on up to 180 s)
 #   2. PostgreSQL container           unified-erp-pg ONLY (started if stopped; pg_isready checked)
-#   3. Application on 127.0.0.1:3200  (started after the DB is ready; restarted after 3 failed /api/health probes)
+#   3. Application on 127.0.0.1:3300  (started after the DB is ready; restarted after 3 failed /api/health probes)
 #
 # It never recreates or resets containers, never deletes volumes, never runs migrations and never touches the WMS
 # containers (wms-platform-*). It only starts what is stopped. Schema migrations stay a manual step (see OPERATIONS.md).
@@ -33,7 +33,7 @@ Set-Location $root
 $Container = 'unified-erp-pg'
 $DbUser = 'b2b_app'
 $DbName = 'supplynest_unified_dev'
-$Port = 3200
+$Port = 3300
 $AppUrl = "http://127.0.0.1:$Port"
 $DockerExe = Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\resources\bin\docker.exe'
 $DockerDesktopExe = Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\Docker Desktop.exe'
@@ -50,7 +50,7 @@ function Write-Log([string]$msg) {
 }
 
 # Single instance: if another supervisor holds the mutex this run exits quietly (the watchdog starts us every 5 min).
-$mutex = New-Object System.Threading.Mutex($false, 'Local\B2BStoreSupervisor')
+$mutex = New-Object System.Threading.Mutex($false, 'Local\UnifiedErpSupervisor')
 $hasLock = $false
 try { $hasLock = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $hasLock = $true }
 if (-not $hasLock) { exit 0 }

@@ -53,3 +53,9 @@ Decisions are numbered and not revisited without a new entry.
 - Date filters use Asia/Baghdad boundaries (UTC+3); end times run to the last millisecond of the minute.
 - Client-side labels are plain strings from the server; functions are built in the browser (Next.js cannot pass functions to client components).
 - Hydration warning seen in browser smoke runs was caused by Playwright screenshots taken during hydration (caret-color injection), not by app code; resolved by waiting for network idle before screenshots.
+
+## Consolidation (2026-12-23)
+- One authoritative project folder: `Clude project files\SUPPLYNEST-UNIFIED-ERP`. The former `FULL E-COMMERCE AND ERP SYSTEM` folder held only `UPDATE_REQUIREMENTS/01-Customers.docx` and the main project spec (.docx); both were copied here with matching SHA-256 hashes and backed up outside the project in `Clude project files\_consolidation_backup_2026-12-23`.
+- Requirements documents live in `UPDATE_REQUIREMENTS/` and are git-ignored because the GitHub repository is public.
+- `origin` = `https://github.com/mohammedcsp-alt/FULL-E-COMMERCE-AND-ERP-SYSTEM.git`, branch `main`. Local and remote histories were identical before this commit (no merge or reconciliation needed); no force push.
+- Startup scripts and the default port were retargeted from the original B2B-STORE resources (port 3200, container `b2b-store-postgres`, scheduled task `B2B-STORE-Supervisor`) to this project (port 3300, container `unified-erp-pg`, task `UnifiedERP-Supervisor`). The original B2B-STORE app and task must never be stopped or replaced from this folder.

@@ -3,11 +3,14 @@
 Project guidance for future sessions. Read `EXECUTION_STATE.json` first, then continue from its `nextTask`.
 
 ## What this project is
-- Third, independent project in `Clude project files\SUPPLYNEST-UNIFIED-ERP`, created as a clone of the SupplyNest B2B-STORE git history. Originals were not modified:
-  - `SupplyNest E-COMMERCE\B2B-STORE` (source of the working features)
-  - `_audit\erp-src` (clone of E-COMMERCE-HATRICK, the ERP/WMS skeleton, reference only)
+- **Authoritative project folder (only one):** `C:\Users\HP\Documents\Clude project files\SUPPLYNEST-UNIFIED-ERP`. All development, module updates, tests, commits and pushes happen here. Do not create another project folder or Git repository.
+- **Authoritative GitHub repository:** `https://github.com/mohammedcsp-alt/FULL-E-COMMERCE-AND-ERP-SYSTEM.git` (`origin`, branch `main`, tracking `origin/main`). Push only to this remote, never force-push, and only when the owner has authorized it.
+- **Requirements documents:** `UPDATE_REQUIREMENTS/` at the project root (git-ignored, private, not uploaded). All future module-update documents are read from there.
+- The former folder `Clude project files\FULL E-COMMERCE AND ERP SYSTEM` was consolidated into `UPDATE_REQUIREMENTS/` and retired. Its pre-consolidation copy is kept in `Clude project files\_consolidation_backup_2026-12-23` (outside the active project).
+- Origin: created as a clone of the SupplyNest B2B-STORE git history. Originals were not modified and must not be modified:
+  - `SupplyNest E-COMMERCE\B2B-STORE` (source of the working features; its own app, port 3200, container `b2b-store-postgres` on 5440, scheduled task `B2B-STORE-Supervisor`)
+  - `E-COMMERCE VS WAREHOUSE` and `_audit\erp-src` (reference only)
 - Stack: Next.js 15, React 19, Prisma 6, PostgreSQL 17, Vitest, Playwright.
-- Remote removed on purpose (`origin` deleted). Do not push without separate authorization.
 
 ## Local run
 - Database: Docker container `unified-erp-pg`, `127.0.0.1:5450`, databases `supplynest_unified_dev` and `supplynest_unified_test`, role `b2b_app`. Start with `docker start unified-erp-pg`.

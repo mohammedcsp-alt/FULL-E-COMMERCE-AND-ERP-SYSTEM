@@ -1,5 +1,5 @@
 // Visual review helper (V3.3). Captures full-page screenshots of running pages and reports horizontal overflow.
-// Usage (dev server on 3200 must be running):
+// Usage (dev server on 3300 must be running):
 //   node scripts/ui-review.mjs [--out docs/ui-review] [--locales en,ar] [--widths 1920,1440,1024,768,390] [--pages home,catalog-grid,...]
 // Screenshots contain only synthetic development data; the script never logs in (guest views only unless --cookie is given).
 import { chromium } from '@playwright/test';
@@ -13,7 +13,7 @@ const args = Object.fromEntries(
   }, []),
 );
 
-const BASE = process.env.UI_BASE ?? 'http://127.0.0.1:3200';
+const BASE = process.env.UI_BASE ?? 'http://127.0.0.1:3300';
 const OUT = args.out ?? 'docs/ui-review';
 const LOCALES = (args.locales ?? 'en,ar').split(',');
 const WIDTHS = (args.widths ?? '1920,1440,1024,768,390').split(',').map(Number);

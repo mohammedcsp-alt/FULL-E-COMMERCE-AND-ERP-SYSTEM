@@ -3,6 +3,15 @@
   "updated": "2026-12-22",
   "lastCompletedTask": "CUST-GRID (Customers module, 01-Customers.docx)",
   "currentCommit": "934e16a",
+  "consolidation": {
+    "date": "2026-12-23",
+    "authoritativeFolder": "C:\\Users\\HP\\Documents\\Clude project files\\SUPPLYNEST-UNIFIED-ERP",
+    "requirementsFolder": "UPDATE_REQUIREMENTS/ (project root, git-ignored)",
+    "githubRemote": "https://github.com/mohammedcsp-alt/FULL-E-COMMERCE-AND-ERP-SYSTEM.git",
+    "retiredFolder": "Clude project files\\FULL E-COMMERCE AND ERP SYSTEM (contents copied, hash-verified; backup in Clude project files\\_consolidation_backup_2026-12-23)",
+    "startupPort": 3300,
+    "startupScriptsRetargeted": "scripts/*: port 3300, scheduled task UnifiedERP-Supervisor, mutex UnifiedErpSupervisor, container unified-erp-pg. Original B2B-STORE task, container and port 3200 are not referenced."
+  },
   "currentMigration": "20261222120000_customer_grid",
   "activeWork": null,
   "lastVerified": {
@@ -39,7 +48,7 @@
   "realDataMigration": "DEFERRED (owner decision): migrate b2b_store_dev records only after the unified app is completed, tested and manually accepted. Do not read/copy/modify/delete original records.",
   "currentModule": {
     "name": "Customers (CUST-GRID)",
-    "document": "FULL E-COMMERCE AND ERP SYSTEM/UPDATE_REQUIREMENTS/01-Customers.docx",
+    "document": "UPDATE_REQUIREMENTS/01-Customers.docx (project root; private, git-ignored)",
     "status": "complete with blockers listed below",
     "workingPage": "http://127.0.0.1:3300/admin/customers"
   },

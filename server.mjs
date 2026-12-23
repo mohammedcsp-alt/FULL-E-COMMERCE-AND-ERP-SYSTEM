@@ -6,7 +6,7 @@
 //   node server.mjs            production (requires `npm run build` first)
 //   node server.mjs --dev      development with hot reload
 //
-// Host and port: 127.0.0.1 and PORT (default 3200). Never bind to 0.0.0.0 in this local build.
+// Host and port: 127.0.0.1 and PORT (default 3300). Never bind to 0.0.0.0 in this local build.
 // Environment read after Next.js loads .env:
 //   TRUSTED_PROXY_ADDRESSES  peers allowed to supply forwarding headers (default loopback)
 //   TAILNET_ALLOWED_USERS    tailnet logins allowed through Tailscale Serve (empty = no extra restriction)
@@ -23,7 +23,7 @@ import {
 
 const dev = process.argv.includes('--dev');
 const hostname = '127.0.0.1';
-const port = Number(process.env.PORT || 3200);
+const port = Number(process.env.PORT || 3300);
 const REFUSED = new Set(['TRACE', 'TRACK', 'CONNECT']);
 
 const app = next({ dev, hostname, port, dir: process.cwd() });

@@ -1,9 +1,9 @@
-# Registers (or removes) the Windows scheduled task that keeps B2B-STORE running for the current user.
+# Registers (or removes) the Windows scheduled task that keeps SupplyNest Unified ERP running for the current user.
 #
 #   powershell -ExecutionPolicy Bypass -File .\scripts\install-autostart.ps1               # install / update
 #   powershell -ExecutionPolicy Bypass -File .\scripts\install-autostart.ps1 -Uninstall     # remove the task only
 #
-# The task "B2B-STORE-Supervisor" runs scripts\b2b-supervisor.ps1:
+# The task "UnifiedERP-Supervisor" runs scripts\b2b-supervisor.ps1:
 #   - at every sign-in of this user, and
 #   - every 5 minutes as a watchdog (if the supervisor died, the next run starts it again; a running supervisor makes
 #     the extra runs exit immediately because of its named mutex).
@@ -13,7 +13,7 @@
 param([switch]$Uninstall)
 
 $ErrorActionPreference = 'Stop'
-$TaskName = 'B2B-STORE-Supervisor'
+$TaskName = 'UnifiedERP-Supervisor'
 $root = Split-Path -Parent $PSScriptRoot
 $supervisor = Join-Path $root 'scripts\b2b-supervisor.ps1'
 $user = "$env:USERDOMAIN\$env:USERNAME"
@@ -40,7 +40,7 @@ $triggers = @(
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
   -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
-$description = 'Keeps the B2B-STORE database container and local website running (see OPERATIONS.md, section 8).'
+$description = 'Keeps the SupplyNest Unified ERP database container and local website running (see OPERATIONS.md, section 8).'
 
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Principal $principal `
   -Settings $settings -Description $description -Force | Out-Null

@@ -1,8 +1,8 @@
-# Stops the local B2B-STORE stack and keeps it stopped until start-local.ps1 is run.
+# Stops the local SupplyNest Unified ERP stack and keeps it stopped until start-local.ps1 is run.
 # - Creates storage\logs\supervisor.paused so the supervisor and the 5-minute watchdog do not restart anything.
 # - Stops the supervisor process (only processes whose command line runs b2b-supervisor.ps1).
-# - Stops the Node process listening on port 3200 (the B2B app only).
-# - Stops the B2B PostgreSQL container b2b-store-postgres gracefully (data volume b2b-store-pgdata is kept).
+# - Stops the Node process listening on port 3300 (the B2B app only).
+# - Stops the B2B PostgreSQL container unified-erp-pg gracefully (data volume the unified-erp data volume is kept).
 # Docker Desktop itself is left running (it may serve other projects).
 # Usage: powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
 
@@ -23,22 +23,22 @@ foreach ($s in $sups) {
   Stop-Process -Id $s.ProcessId -Force -ErrorAction SilentlyContinue
 }
 
-# 3. Application on 3200 (node only)
-$conns = Get-NetTCPConnection -LocalPort 3200 -State Listen -ErrorAction SilentlyContinue
+# 3. Application on 3300 (node only)
+$conns = Get-NetTCPConnection -LocalPort 3300 -State Listen -ErrorAction SilentlyContinue
 foreach ($c in $conns) {
   $proc = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
   if ($proc -and $proc.ProcessName -match 'node') {
-    Write-Host "Stopping node process $($proc.Id) on port 3200"
+    Write-Host "Stopping node process $($proc.Id) on port 3300"
     Stop-Process -Id $proc.Id -Force
   } else {
-    Write-Host "Port 3200 is owned by $($proc.ProcessName); not stopping it." -ForegroundColor Yellow
+    Write-Host "Port 3300 is owned by $($proc.ProcessName); not stopping it." -ForegroundColor Yellow
   }
 }
 
 # 4. Database container (graceful stop; only this container)
 if (Test-Path $DockerExe) {
-  & $DockerExe stop b2b-store-postgres *> $null
-  if ($LASTEXITCODE -eq 0) { Write-Host 'Container b2b-store-postgres stopped.' }
-  else { Write-Host 'Container b2b-store-postgres was not running or Docker is not reachable.' -ForegroundColor Yellow }
+  & $DockerExe stop unified-erp-pg *> $null
+  if ($LASTEXITCODE -eq 0) { Write-Host 'Container unified-erp-pg stopped.' }
+  else { Write-Host 'Container unified-erp-pg was not running or Docker is not reachable.' -ForegroundColor Yellow }
 }
-Write-Host 'B2B-STORE stopped and paused. Database volume b2b-store-pgdata is preserved.' -ForegroundColor Green
+Write-Host 'SupplyNest Unified ERP stopped and paused. Database volume the unified-erp data volume is preserved.' -ForegroundColor Green

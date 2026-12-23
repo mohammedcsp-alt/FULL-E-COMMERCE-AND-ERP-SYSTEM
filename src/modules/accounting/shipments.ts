@@ -4,13 +4,19 @@ import type { Tx } from '@/lib/db';
 import { errors } from '@/lib/errors';
 import { writeAudit } from '@/lib/audit';
 import { money, sumMoney } from '@/lib/money';
+import { prorateAccepted } from '@/modules/sales/order-pricing';
 
 /**
  * Shipment and invoice creation at handover, plus invoice revisions for approved adjustments.
  * Called from the fulfillment module inside its handover transaction. Pure accounting rules live in math.ts.
  */
 
-type AcceptedLine = { skuId: string; sku: string; title: string; unitPrice: Prisma.Decimal; qty: number };
+/**
+ * unitPrice is the gross unit price. netLineTotal is the ordered line after its line and order discounts; orderQty is the
+ * ordered quantity. When omitted, the line is treated as undiscounted and fully ordered (legacy behaviour).
+ * Invoices use the net, prorated for the accepted quantity.
+ */
+type AcceptedLine = { skuId: string; sku: string; title: string; unitPrice: Prisma.Decimal; qty: number; orderQty?: number; netLineTotal?: Prisma.Decimal };
 
 export async function nextInvoiceNumber(tx: Tx): Promise<string> {
   const rows = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('sales_invoice_seq') AS n`;
@@ -65,14 +71,16 @@ export async function createShipmentForHandover(
   const agreement = agreements.find((a) => a.governorateId === input.order.governorateId) ?? agreements.find((a) => a.governorateId === null);
   if (!agreement) throw errors.conflict('No active courier agreement covers this courier and governorate. Add an agreement first.');
 
-  const goods = sumMoney(input.acceptedLines.map((l) => money(l.unitPrice).mul(l.qty)));
+  const netOf = (l: AcceptedLine) =>
+    prorateAccepted(l.netLineTotal ? money(l.netLineTotal) : money(l.unitPrice).mul(l.qty), l.qty, l.orderQty ?? l.qty);
+  const goods = sumMoney(input.acceptedLines.map(netOf));
   const deliveryFee = money(input.order.shippingFee);
   const invoiceLines = input.acceptedLines.filter((l) => l.qty > 0).map((l) => ({
     sku: l.sku,
     title: l.title,
     unitPrice: money(l.unitPrice).toFixed(0),
     qty: l.qty,
-    lineTotal: money(l.unitPrice).mul(l.qty).toFixed(0),
+    lineTotal: netOf(l).toFixed(0),
   }));
   await issueInvoiceRevision(tx, { orderId: input.order.id, lines: invoiceLines, goodsTotal: goods, customerDeliveryFee: deliveryFee, actorId: input.actorId, reason: 'issued at handover' });
 

@@ -24,3 +24,14 @@ Detailed task status: `MASTER_TASK_QUEUE.json`. Resume point: `EXECUTION_STATE.j
 - Migration `20261222120000_customer_grid`; live DB matches schema (drift check: none).
 - Verification: tsc 0, eslint 0, vitest unit 23 files passed, customer-grid unit tests 17 passed, browser smoke 20/20 with 0 console errors.
 - Working page: http://127.0.0.1:3300/admin/customers
+
+## SO-PRICING — Sales Orders completion (2026-12-23)
+- Status: complete for the 03-Sales-Orders requirements, with the limitations listed below.
+- Migration `20261223220000_sales_order_pricing` (additive, applied to dev and test databases).
+- Shipping: manual orders use the same `resolveShippingFee` service as storefront checkout. A missing rate is marked `shippingPending` and blocks issue; it is never treated as zero cost. The fee and its source (governorate, area, time) are stored as `shippingSnapshot`.
+- Discounts: per-line and order-level, percent or fixed amount. Above 10% needs an approved DISCOUNT_OVERRIDE (maker-checker, same approvals service as quotations). Issue re-checks prices, discounts and shipping.
+- Handover invoices: discounts are now applied (previously invoices used gross unit price × qty). Partial acceptance prorates the net amount. Legacy lines without discounts produce the same totals.
+- Storefront convergence: storefront and manual orders share `insertOrderInTx`; a storefront order appears once in the sales list with one reservation set and one fulfilment job.
+- Verification: tsc 0; vitest 78 files / 579 tests; next build 0; browser smoke 10/10, 0 console errors; read-only DB integrity clean.
+- Working page: http://127.0.0.1:3300/admin/sales/orders
+- Limitations: below-cost restriction not enforceable (no cost data); shipping rates are placeholder seed data; email deferred; shipping-cost bearer policy not documented (customer pays, as in the storefront).

@@ -922,6 +922,11 @@ model Order {
   issuedAt            DateTime?   @db.Timestamptz(3)
   archivedAt          DateTime?   @db.Timestamptz(3)
   noteLog             OrderNote[]
+  shippingPending     Boolean     @default(false)
+  shippingSnapshot    Json?
+  orderDiscountKind   String?     @db.VarChar(10)
+  orderDiscountValue  Decimal     @default(0) @db.Decimal(18, 0)
+  orderDiscountAmount Decimal     @default(0) @db.Decimal(18, 0)
 
   customer          User                   @relation("orderCustomer", fields: [customerId], references: [id], onDelete: Restrict)
   items             OrderItem[]
@@ -973,6 +978,9 @@ model OrderItem {
   lineTotal       Decimal  @db.Decimal(18, 0)
   priceLevelCode  String   @db.VarChar(40)
   note            String?  @db.VarChar(300)
+  discountKind    String?  @db.VarChar(10)
+  discountValue   Decimal  @default(0) @db.Decimal(18, 0)
+  lineDiscount    Decimal  @default(0) @db.Decimal(18, 0)
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)

@@ -59,3 +59,13 @@ Decisions are numbered and not revisited without a new entry.
 - Requirements documents live in `UPDATE_REQUIREMENTS/` and are git-ignored because the GitHub repository is public.
 - `origin` = `https://github.com/mohammedcsp-alt/FULL-E-COMMERCE-AND-ERP-SYSTEM.git`, branch `main`. Local and remote histories were identical before this commit (no merge or reconciliation needed); no force push.
 - Startup scripts and the default port were retargeted from the original B2B-STORE resources (port 3200, container `b2b-store-postgres`, scheduled task `B2B-STORE-Supervisor`) to this project (port 3300, container `unified-erp-pg`, task `UnifiedERP-Supervisor`). The original B2B-STORE app and task must never be stopped or replaced from this folder.
+
+## D-10 — Sales-order pricing and shipping (SO-PRICING, 03-Sales-Orders.docx)
+- One discount engine: `src/modules/sales/order-pricing.ts` (pure arithmetic: percent and fixed amount, half-up whole IQD, effective percentage) plus the existing `discounts.ts` limit and `approvals.ts` maker-checker. No separate approval path.
+- Approval subject: ApprovalRequest kind `DISCOUNT_OVERRIDE` with `subjectType='order'`. Requested with an idempotency key per order and percentage, so repeat requests return the same request. Only drafts can request overrides.
+- Order discount above the limit is refused at create (save first, then request). Update and issue re-check against the stored discounts.
+- Order-level discount is allocated to lines pro-rata to net line totals (last line takes the rounding remainder) so each line carries its share for invoicing.
+- Shipping: no approved cost-bearer policy exists in the repository. Manual orders follow the storefront rule (customer pays the fee, added to totalCod). A missing rate is `shippingPending`, never zero. Owner must confirm the bearer policy and supply real rates.
+- Below-cost restriction: not enforced. The data model has no cost price, and the analytics definitions already record gross profit as null. Enforcing it needs a cost source (owner decision).
+- Handover invoices: `issueInvoiceRevision` receives net, prorated line totals. Optional fields on the handover line type keep older callers and their totals unchanged.
+- Permissions: create, update, discount request and cancellation use `ORDER_EDIT_ADMIN`; approval decisions use `APPROVAL_DECIDE`; the maker cannot decide their own request.

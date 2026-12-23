@@ -14,6 +14,10 @@ import { notify } from '@/modules/notifications/notify';
 import { reserveLines } from '@/modules/inventory/inventory';
 import { ensureFulfillmentJob } from '@/modules/fulfillment/service';
 import { resolveCancellation } from '@/modules/commerce/orders';
+import { resolveShippingFee } from '@/modules/commerce/quote';
+import { assertDiscountAllowed } from '@/modules/sales/discounts';
+import { createApprovalRequestInTx } from '@/modules/sales/approvals';
+import { applyDiscount, DISCOUNT_RULES, needsApproval, parseDiscount, type DiscountInput } from '@/modules/sales/order-pricing';
 
 /**
  * Sales orders: one authoritative engine shared with the storefront (commerce/checkout) and quotation conversion.
@@ -47,7 +51,7 @@ function requireManage(actor: CurrentUser) {
 
 // ---------------------------------------------------------------- pricing and lines
 
-export type DraftLineInput = { skuId: string; qty: number; note?: string | null };
+export type DraftLineInput = { skuId: string; qty: number; note?: string | null; discount?: DiscountInput | null };
 export type DraftInput = {
   customerId: string;
   salesChannel: string;
@@ -55,6 +59,7 @@ export type DraftInput = {
   deliveryDate?: string | null;
   shippingRequested?: boolean;
   generalNote?: string | null;
+  orderDiscount?: DiscountInput | null;
   lines: DraftLineInput[];
 };
 
@@ -76,7 +81,7 @@ async function customerForOrder(tx: Tx, customerId: string) {
   return { user, level, address };
 }
 
-/** Prices each line at the customer's current tier. Duplicate products are refused; quantities are bounded by the setting. */
+/** Prices each line at the customer's current tier, then applies the line discount. Duplicate products are refused. */
 async function priceLines(tx: Tx, levelId: string, lines: DraftLineInput[]) {
   if (lines.length === 0) throw errors.validation('Add at least one product');
   if (lines.length > 200) throw errors.validation('A sales order can hold at most 200 lines');
@@ -94,6 +99,9 @@ async function priceLines(tx: Tx, levelId: string, lines: DraftLineInput[]) {
     if (!sku || !sku.published || !sku.active || sku.deletedAt) throw errors.validation('A selected product is no longer available for sale');
     const price = sku.tierPrices[0]?.amount;
     if (!price) throw errors.validation(`No price for ${sku.sku} at this customer's price level`);
+    const base = price.mul(line.qty);
+    const discount = parseDiscount(line.discount, `Line ${sku.sku}`);
+    const applied = applyDiscount(base, discount, `Line ${sku.sku}`);
     priced.push({
       skuId: sku.id,
       sku: sku.sku,
@@ -101,12 +109,16 @@ async function priceLines(tx: Tx, levelId: string, lines: DraftLineInput[]) {
       qualityCode: sku.quality?.code ?? null,
       qty: line.qty,
       unitPrice: price,
-      lineTotal: price.mul(line.qty),
+      base,
+      discountKind: discount.kind,
+      discountValue: new Prisma.Decimal(discount.value),
+      lineDiscount: applied.amount,
+      effectivePct: applied.effectivePct,
+      lineTotal: base.sub(applied.amount),
       note: line.note?.trim() ? line.note.trim().slice(0, 300) : null,
     });
   }
-  const subtotal = priced.reduce((acc, l) => acc.add(l.lineTotal), new Prisma.Decimal(0));
-  return { priced, subtotal };
+  return priced;
 }
 
 function parseDay(value: string | null | undefined, field: string): string | null {
@@ -119,10 +131,45 @@ function assertChannel(code: string) {
   if (!(SALES_CHANNEL_CODES as readonly string[]).includes(code)) throw errors.validation('Select a sales channel');
 }
 
-async function draftHeader(tx: Tx, input: DraftInput) {
+/** The largest effective discount percentage in the order (lines and order level). */
+function maxEffectivePct(priced: Array<{ effectivePct: number }>, orderPct: number): number {
+  return Math.max(orderPct, ...priced.map((l) => l.effectivePct), 0);
+}
+
+/**
+ * Builds the order header: line and order discounts, the approval check, and the shipping fee.
+ * Shipping comes from the same rate service as storefront checkout. A missing rate is recorded as PENDING
+ * configuration (shippingPending) and is never treated as a zero-cost shipment.
+ */
+async function draftHeader(tx: Tx, input: DraftInput, orderId: string | null) {
   assertChannel(input.salesChannel);
   const { level, address } = await customerForOrder(tx, input.customerId);
-  const { priced, subtotal } = await priceLines(tx, level.id, input.lines);
+  const priced = await priceLines(tx, level.id, input.lines);
+  const linesNet = priced.reduce((acc, l) => acc.add(l.lineTotal), new Prisma.Decimal(0));
+  const orderDiscountInput = parseDiscount(input.orderDiscount, 'Order discount');
+  const orderApplied = applyDiscount(linesNet, orderDiscountInput, 'Order discount');
+  const subtotal = linesNet.sub(orderApplied.amount);
+
+  const pct = maxEffectivePct(priced, orderApplied.effectivePct);
+  if (needsApproval(pct)) {
+    if (!orderId) throw errors.validation(`A discount above ${DISCOUNT_RULES.limitPercent}% needs approval. Save the draft first, then request the discount override.`);
+    await assertDiscountAllowed(tx, orderId, pct, 'order');
+  }
+
+  const shippingRequested = Boolean(input.shippingRequested);
+  let shippingFee = new Prisma.Decimal(0);
+  let shippingPending = false;
+  let shippingSnapshot: Prisma.InputJsonValue | typeof Prisma.DbNull = Prisma.DbNull;
+  if (shippingRequested) {
+    const rate = await resolveShippingFee(tx, address.governorateId, address.areaId);
+    if (rate === null) {
+      shippingPending = true;
+    } else {
+      shippingFee = rate;
+      shippingSnapshot = { amount: rate.toFixed(0), governorateId: address.governorateId, areaId: address.areaId, resolvedAt: new Date().toISOString() };
+    }
+  }
+
   const addressSnapshot = {
     label: address.label ?? address.governorate.nameAr,
     governorate: address.governorate.nameAr,
@@ -140,17 +187,39 @@ async function draftHeader(tx: Tx, input: DraftInput) {
       salesChannel: input.salesChannel,
       issueDate: parseDay(input.issueDate, 'Issue date') ? dateOnly(parseDay(input.issueDate, 'Issue date')!) : dateOnly(todayBaghdad()),
       deliveryDate: parseDay(input.deliveryDate, 'Delivery date') ? dateOnly(parseDay(input.deliveryDate, 'Delivery date')!) : null,
-      shippingRequested: Boolean(input.shippingRequested),
+      shippingRequested,
+      shippingPending,
+      shippingSnapshot,
       generalNote: input.generalNote?.trim() ? input.generalNote.trim().slice(0, 1000) : null,
+      orderDiscountKind: orderDiscountInput.kind,
+      orderDiscountValue: new Prisma.Decimal(orderDiscountInput.value),
+      orderDiscountAmount: orderApplied.amount,
       governorateId: address.governorateId,
       areaId: address.areaId,
       addressSnapshot: addressSnapshot as Prisma.InputJsonValue,
       priceLevelCode: level.code,
       subtotal,
-      shippingFee: new Prisma.Decimal(0),
-      totalCod: subtotal,
+      shippingFee,
+      totalCod: subtotal.add(shippingFee),
     },
   };
+}
+
+function itemRows(priced: Awaited<ReturnType<typeof priceLines>>, priceLevelCode: string) {
+  return priced.map((l) => ({
+    skuId: l.skuId,
+    skuSnapshot: l.sku,
+    titleSnapshot: l.title,
+    qualitySnapshot: l.qualityCode,
+    qty: l.qty,
+    unitPrice: l.unitPrice,
+    lineTotal: l.lineTotal,
+    lineDiscount: l.lineDiscount,
+    discountKind: l.discountKind,
+    discountValue: l.discountValue,
+    priceLevelCode,
+    note: l.note,
+  }));
 }
 
 // ---------------------------------------------------------------- draft lifecycle
@@ -159,7 +228,7 @@ async function draftHeader(tx: Tx, input: DraftInput) {
 export async function createSalesOrderDraft(actor: CurrentUser, input: DraftInput) {
   requireManage(actor);
   return db.$transaction(async (tx) => {
-    const { priced, header } = await draftHeader(tx, input);
+    const { priced, header } = await draftHeader(tx, input, null);
     const order = await tx.order.create({
       data: {
         ...header,
@@ -173,67 +242,80 @@ export async function createSalesOrderDraft(actor: CurrentUser, input: DraftInpu
         version: 1,
         createdById: actor.id,
         issueDate: null,
-        items: {
-          create: priced.map((l) => ({
-            skuId: l.skuId,
-            skuSnapshot: l.sku,
-            titleSnapshot: l.title,
-            qualitySnapshot: l.qualityCode,
-            qty: l.qty,
-            unitPrice: l.unitPrice,
-            lineTotal: l.lineTotal,
-            priceLevelCode: header.priceLevelCode,
-            note: l.note,
-          })),
-        },
+        items: { create: itemRows(priced, header.priceLevelCode) },
       },
     });
     await tx.orderEvent.create({ data: { orderId: order.id, eventType: 'DRAFT_CREATED', fromStatus: null, toStatus: 'DRAFT', actorId: actor.id } });
-    await writeAudit(tx, { actorId: actor.id, action: 'sales_order.create', entityType: 'order', entityId: order.id, after: { orderNumber: order.orderNumber, lines: priced.length, total: header.totalCod.toFixed(0) } });
+    await writeAudit(tx, {
+      actorId: actor.id,
+      action: 'sales_order.create',
+      entityType: 'order',
+      entityId: order.id,
+      after: { orderNumber: order.orderNumber, lines: priced.length, total: header.totalCod.toFixed(0), orderDiscount: header.orderDiscountAmount.toFixed(0), lineDiscounts: priced.reduce((a, l) => a.add(l.lineDiscount), new Prisma.Decimal(0)).toFixed(0), shippingPending: header.shippingPending },
+    });
     return { id: order.id, orderNumber: order.orderNumber };
   });
 }
 
-/** Replaces a draft's header and lines. Issued orders are refused. */
+/** Replaces a draft's header and lines. Issued orders are refused. Discount changes are audited with before and after. */
 export async function updateSalesOrderDraft(actor: CurrentUser, orderId: string, input: DraftInput) {
   requireManage(actor);
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${orderId}::uuid FOR UPDATE`;
-    const current = await tx.order.findUnique({ where: { id: orderId }, select: { status: true, archivedAt: true, orderNumber: true, version: true } });
+    const current = await tx.order.findUnique({
+      where: { id: orderId },
+      select: { status: true, archivedAt: true, orderNumber: true, totalCod: true, orderDiscountAmount: true, items: { select: { lineDiscount: true } } },
+    });
     if (!current) throw errors.notFound('Sales order not found');
     if (current.status !== 'DRAFT') throw errors.conflict('Only a draft can be edited. Issued orders are changed through cancellation.');
     if (current.archivedAt) throw errors.conflict('Restore the draft from the trash before editing it');
-    const { priced, header } = await draftHeader(tx, input);
+    const { priced, header } = await draftHeader(tx, input, orderId);
     await tx.orderItem.deleteMany({ where: { orderId } });
-    await tx.order.update({
-      where: { id: orderId },
-      data: {
-        ...header,
-        version: { increment: 1 },
-        items: {
-          create: priced.map((l) => ({
-            skuId: l.skuId,
-            skuSnapshot: l.sku,
-            titleSnapshot: l.title,
-            qualitySnapshot: l.qualityCode,
-            qty: l.qty,
-            unitPrice: l.unitPrice,
-            lineTotal: l.lineTotal,
-            priceLevelCode: header.priceLevelCode,
-            note: l.note,
-          })),
-        },
-      },
+    await tx.order.update({ where: { id: orderId }, data: { ...header, version: { increment: 1 }, items: { create: itemRows(priced, header.priceLevelCode) } } });
+    await writeAudit(tx, {
+      actorId: actor.id,
+      action: 'sales_order.update',
+      entityType: 'order',
+      entityId: orderId,
+      before: { total: current.totalCod.toFixed(0), orderDiscount: current.orderDiscountAmount.toFixed(0), lineDiscounts: current.items.reduce((a, i) => a.add(i.lineDiscount), new Prisma.Decimal(0)).toFixed(0) },
+      after: { lines: priced.length, total: header.totalCod.toFixed(0), orderDiscount: header.orderDiscountAmount.toFixed(0), lineDiscounts: priced.reduce((a, l) => a.add(l.lineDiscount), new Prisma.Decimal(0)).toFixed(0), shippingPending: header.shippingPending },
     });
-    await writeAudit(tx, { actorId: actor.id, action: 'sales_order.update', entityType: 'order', entityId: orderId, reason: null, after: { lines: priced.length, total: header.totalCod.toFixed(0) } });
     return { id: orderId, orderNumber: current.orderNumber };
   });
 }
 
+/** Staff request for an order discount above the limit. The approval is decided by a different manager (maker-checker). */
+export async function requestOrderDiscountOverride(actor: CurrentUser, orderId: string, percent: number, reason: string) {
+  requireManage(actor);
+  if (!Number.isInteger(percent) || percent < 1 || percent > 100) throw errors.validation('Discount must be a whole percentage from 1 to 100');
+  if (!needsApproval(percent)) throw errors.validation(`Discounts up to ${DISCOUNT_RULES.limitPercent}% do not need an override`);
+  const text = reason.trim();
+  if (text.length < 3) throw errors.validation('Give a reason (at least 3 characters)');
+  const key = `discount-override:order:${orderId}:${percent}`;
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${orderId}::uuid FOR UPDATE`;
+    const o = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, status: true, archivedAt: true } });
+    if (!o) throw errors.notFound('Sales order not found');
+    if (o.status !== 'DRAFT' || o.archivedAt) throw errors.conflict('Discount overrides apply only to a draft sales order');
+    const existing = await tx.approvalRequest.findUnique({ where: { idempotencyKey: key } });
+    if (existing) return { approvalId: existing.id, status: existing.status, replayed: true };
+    const req = await createApprovalRequestInTx(tx, {
+      kind: 'DISCOUNT_OVERRIDE',
+      subjectType: 'order',
+      subjectId: o.id,
+      payload: { percent } as Prisma.InputJsonValue,
+      reason: text,
+      makerId: actor.id,
+      idempotencyKey: key,
+    });
+    return { approvalId: req.id, status: req.status, replayed: false };
+  });
+}
+
 /**
- * Issues a draft: re-prices against the current tier (any change refuses the issue), reserves stock once, creates the
- * fulfilment job, and records the transition. Two concurrent issues cannot both succeed: the row is locked and the
- * second sees SUBMITTED.
+ * Issues a draft: re-prices against the current tier and re-checks discounts and shipping. Any change refuses the
+ * issue. Reserves stock once, creates the fulfilment job and records the transition. Concurrent issues serialise
+ * on the row lock; the second sees SUBMITTED.
  */
 export async function issueSalesOrder(actor: CurrentUser, orderId: string) {
   requireManage(actor);
@@ -255,6 +337,26 @@ export async function issueSalesOrder(actor: CurrentUser, orderId: string) {
     }
     if (changes.length) throw errors.priceChanged('Prices changed since this draft was saved. Review the lines and save again before issuing.', { changes });
 
+    // Discounts: recompute the largest effective percentage from the stored values and require an approved override above the limit.
+    let maxPct = 0;
+    for (const item of order.items) {
+      if (item.discountKind === 'PERCENT') maxPct = Math.max(maxPct, Number(item.discountValue));
+      else if (item.discountKind === 'AMOUNT') maxPct = Math.max(maxPct, Math.ceil(item.lineDiscount.mul(100).div(item.unitPrice.mul(item.qty)).toNumber()));
+    }
+    if (order.orderDiscountKind === 'PERCENT') maxPct = Math.max(maxPct, Number(order.orderDiscountValue));
+    else if (order.orderDiscountKind === 'AMOUNT' && order.orderDiscountAmount.gt(0)) {
+      const linesNet = order.items.reduce((acc, i) => acc.add(i.lineTotal), new Prisma.Decimal(0));
+      maxPct = Math.max(maxPct, Math.ceil(order.orderDiscountAmount.mul(100).div(linesNet).toNumber()));
+    }
+    if (needsApproval(maxPct)) await assertDiscountAllowed(tx, order.id, maxPct, 'order');
+
+    // Shipping: a required rate must exist and must still equal the figure on the draft.
+    if (order.shippingRequested) {
+      const rate = await resolveShippingFee(tx, order.governorateId, order.areaId);
+      if (rate === null) throw errors.shippingMissing('The shipping rate for this area is pending configuration. Configure the rate before issuing.', { pending: true });
+      if (!rate.equals(order.shippingFee)) throw errors.priceChanged('The shipping rate changed since this draft was saved. Save the draft again before issuing.', { quoted: order.shippingFee.toFixed(0), current: rate.toFixed(0) });
+    }
+
     const issuedAt = new Date();
     const hours = await getNumberSetting(tx, 'reservation.hours', 24);
     await reserveLines(tx, {
@@ -270,7 +372,7 @@ export async function issueSalesOrder(actor: CurrentUser, orderId: string) {
     await ensureFulfillmentJob(tx, order.id);
     await tx.orderEvent.create({ data: { orderId: order.id, eventType: 'ISSUED', fromStatus: 'DRAFT', toStatus: 'SUBMITTED', actorId: actor.id } });
     await notify(tx, order.customerId, 'order.submitted', { orderNumber: order.orderNumber });
-    await writeAudit(tx, { actorId: actor.id, action: 'sales_order.issue', entityType: 'order', entityId: order.id, after: { orderNumber: order.orderNumber, total: order.totalCod.toFixed(0), lines: order.items.length } });
+    await writeAudit(tx, { actorId: actor.id, action: 'sales_order.issue', entityType: 'order', entityId: order.id, after: { orderNumber: order.orderNumber, total: order.totalCod.toFixed(0), lines: order.items.length, maxDiscountPct: maxPct } });
     return { id: order.id, orderNumber: order.orderNumber, status: 'SUBMITTED' as const };
   });
 }
@@ -531,6 +633,8 @@ export async function getSalesOrder(actor: CurrentUser, id: string, opts: { avai
     addressSnapshot: o.addressSnapshot,
     subtotal: o.subtotal.toFixed(0),
     shippingFee: o.shippingFee.toFixed(0),
+    shippingPending: o.shippingPending,
+    orderDiscount: { kind: o.orderDiscountKind, value: o.orderDiscountValue.toFixed(0), amount: o.orderDiscountAmount.toFixed(0) },
     totalCod: o.totalCod.toFixed(0),
     generalNote: o.generalNote,
     version: o.version,
@@ -548,6 +652,8 @@ export async function getSalesOrder(actor: CurrentUser, id: string, opts: { avai
       title: i.titleSnapshot,
       qty: i.qty,
       unitPrice: i.unitPrice.toFixed(0),
+      discount: i.discountKind ? { kind: i.discountKind, value: i.discountValue.toFixed(0) } : null,
+      lineDiscount: i.lineDiscount.toFixed(0),
       lineTotal: i.lineTotal.toFixed(0),
       note: i.note,
       available: availability ? (availability.get(i.skuId) ?? 0) : null,

@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/client-api';
 
-export type DraftLine = { skuId: string; sku: string; title: string; qty: number; unitPrice: string | null; note: string | null; available: number | null };
+export type DiscountDraft = { kind: 'PERCENT' | 'AMOUNT'; value: number } | null;
+export type DraftLine = { skuId: string; sku: string; title: string; qty: number; unitPrice: string | null; note: string | null; available: number | null; discount: DiscountDraft };
 export type DraftInitial = {
   id: string | null;
   customerId: string;
@@ -12,12 +13,21 @@ export type DraftInitial = {
   issueDate: string;
   deliveryDate: string | null;
   shippingRequested: boolean;
+  shippingPending?: boolean;
   generalNote: string | null;
+  orderDiscount: DiscountDraft;
   lines: DraftLine[];
 };
 type Found = { id: string; sku: string; barcode: string | null; nameAr: string; nameEn: string; unitPrice: string | null; available: number | null };
 
 const fmt = (v: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(v);
+
+/** Display estimate only. The server recalculates the same rule on save and again on issue. */
+function discountAmount(base: number, d: DiscountDraft): number {
+  if (!d || d.value <= 0) return 0;
+  if (d.kind === 'PERCENT') return Math.min(base, Math.round((base * Math.min(d.value, 100)) / 100));
+  return Math.min(base, d.value);
+}
 
 /** Draft editor for a sales order. Saving never reserves stock; issuing re-prices and reserves in one transaction on the server. */
 export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
@@ -35,12 +45,17 @@ export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
   const [shipping, setShipping] = useState(initial.shippingRequested);
   const [note, setNote] = useState(initial.generalNote ?? '');
   const [lines, setLines] = useState<DraftLine[]>(initial.lines);
+  const [orderDiscount, setOrderDiscount] = useState<DiscountDraft>(initial.orderDiscount ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const total = lines.reduce((acc, l) => acc + (l.unitPrice ? Number(l.unitPrice) * l.qty : 0), 0);
+  const lineBase = (l: DraftLine) => (l.unitPrice ? Number(l.unitPrice) * l.qty : 0);
+  const lineNet = (l: DraftLine) => lineBase(l) - discountAmount(lineBase(l), l.discount);
+  const linesNet = lines.reduce((acc, l) => acc + lineNet(l), 0);
+  const orderDiscountEst = discountAmount(linesNet, orderDiscount);
+  const total = linesNet - orderDiscountEst;
 
   function changeCustomer(id: string) {
     if (id !== customerId && lines.length > 0) {
@@ -58,8 +73,32 @@ export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
       deliveryDate: deliveryDate || null,
       shippingRequested: shipping,
       generalNote: note.trim() || null,
-      lines: lines.map((l) => ({ skuId: l.skuId, qty: l.qty, note: l.note })),
+      orderDiscount: orderDiscount && orderDiscount.value > 0 ? orderDiscount : null,
+      lines: lines.map((l) => ({ skuId: l.skuId, qty: l.qty, note: l.note, discount: l.discount && l.discount.value > 0 ? l.discount : null })),
     };
+  }
+
+  const maxPct = Math.max(
+    orderDiscount?.kind === 'PERCENT' ? orderDiscount.value : 0,
+    ...lines.map((l) => (l.discount?.kind === 'PERCENT' ? l.discount.value : l.discount?.kind === 'AMOUNT' && lineBase(l) > 0 ? Math.ceil((l.discount.value * 100) / lineBase(l)) : 0)),
+    orderDiscount?.kind === 'AMOUNT' && linesNet > 0 ? Math.ceil((orderDiscount.value * 100) / linesNet) : 0,
+  );
+  const pctNeedsApproval = maxPct > 10;
+
+  /** Requests a manager override for the saved draft's largest discount. The approver is decided in the approvals queue. */
+  async function requestApproval() {
+    setError(null);
+    setNotice(null);
+    const reason = window.prompt(L('سبب الخصم (3 أحرف على الأقل)', 'Reason for the discount (at least 3 characters)'));
+    if (!reason || reason.trim().length < 3) return setError(L('أدخل سبباً واضحاً.', 'Enter a clear reason.'));
+    setBusy(true);
+    try {
+      const res = await api<{ status: string; replayed: boolean }>(`/api/v1/sales/orders/${initial.id}/discount-request`, { method: 'POST', body: { percent: maxPct, reason: reason.trim() } });
+      if (!res.ok) return setError(res.message ?? L('تعذر إرسال الطلب.', 'Could not send the request.'));
+      setNotice(res.data?.replayed ? L('طلب الاعتماد موجود بالفعل.', 'An approval request already exists.') : L('تم إرسال طلب اعتماد الخصم.', 'Discount approval request sent.'));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function save(issue: boolean) {
@@ -94,7 +133,7 @@ export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
 
   function addLine(f: Found, qty: number) {
     if (lines.some((l) => l.skuId === f.id)) return;
-    setLines((cur) => [...cur, { skuId: f.id, sku: f.sku, title: locale === 'ar' ? f.nameAr : f.nameEn || f.nameAr, qty, unitPrice: f.unitPrice, note: null, available: f.available }]);
+    setLines((cur) => [...cur, { skuId: f.id, sku: f.sku, title: locale === 'ar' ? f.nameAr : f.nameEn || f.nameAr, qty, unitPrice: f.unitPrice, note: null, available: f.available, discount: null }]);
   }
 
   return (
@@ -141,11 +180,11 @@ export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
             <thead>
               <tr>
                 <th>#</th><th>{L('المنتج', 'Product')}</th><th className="num">{L('السعر', 'Price')}</th><th className="num">{L('الكمية', 'Qty')}</th>
-                <th>{L('ملاحظة', 'Note')}</th><th className="num">{L('إجمالي السطر', 'Line total')}</th><th />
+                <th className="num">{L('الخصم', 'Discount')}</th><th>{L('ملاحظة', 'Note')}</th><th className="num">{L('إجمالي السطر', 'Line total')}</th><th />
               </tr>
             </thead>
             <tbody>
-              {lines.length === 0 && <tr><td colSpan={7} className="muted">{L('لم تُضف منتجات بعد.', 'No products added yet.')}</td></tr>}
+              {lines.length === 0 && <tr><td colSpan={8} className="muted">{L('لم تُضف منتجات بعد.', 'No products added yet.')}</td></tr>}
               {lines.map((l, idx) => (
                 <tr key={l.skuId}>
                   <td>{idx + 1}</td>
@@ -158,10 +197,13 @@ export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
                     <input type="number" min={1} max={100000} value={l.qty} aria-label={L('الكمية', 'Qty')} style={{ width: 84 }}
                       onChange={(e) => setLines((cur) => cur.map((x) => (x.skuId === l.skuId ? { ...x, qty: Math.max(1, Math.floor(Number(e.target.value) || 1)) } : x)))} />
                   </td>
+                  <td className="num">
+                    <DiscountInput locale={locale} value={l.discount} max={lineBase(l)} onChange={(d) => setLines((cur) => cur.map((x) => (x.skuId === l.skuId ? { ...x, discount: d } : x)))} />
+                  </td>
                   <td>
                     <input value={l.note ?? ''} maxLength={300} aria-label={L('ملاحظة', 'Note')} onChange={(e) => setLines((cur) => cur.map((x) => (x.skuId === l.skuId ? { ...x, note: e.target.value } : x)))} />
                   </td>
-                  <td className="num">{l.unitPrice ? fmt(Number(l.unitPrice) * l.qty) : '—'}</td>
+                  <td className="num">{l.unitPrice ? fmt(lineNet(l)) : '—'}</td>
                   <td>
                     <button type="button" className="btn" aria-label={`${L('حذف', 'Remove')} ${l.sku}`} onClick={() => setLines((cur) => cur.filter((x) => x.skuId !== l.skuId))}>×</button>
                   </td>
@@ -173,8 +215,17 @@ export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
 
         <div className="qt-total">
           <label><input type="checkbox" checked={shipping} onChange={(e) => setShipping(e.target.checked)} /> {L('إضافة الشحن', 'Add shipping')}</label>
-          <strong>{L('الإجمالي الكلي', 'Grand total')}: {fmt(total)} IQD</strong>
+          {initial.shippingPending && shipping && <span className="qt-warn">{L('سعر الشحن لهذه المنطقة قيد الإعداد. لا يمكن إصدار الطلب قبل إعداده.', 'Shipping rate for this area is pending configuration. The order cannot be issued until it is set.')}</span>}
+          <span>{L('خصم على الطلب', 'Order discount')}: <DiscountInput locale={locale} value={orderDiscount} max={linesNet} onChange={setOrderDiscount} /></span>
+          <strong>{L('الإجمالي الكلي (تقديري)', 'Grand total (estimate)')}: {fmt(total)} IQD</strong>
         </div>
+        {initial.id && pctNeedsApproval && (
+          <div className="qt-info">
+            <span>{L('الخصم يتجاوز الحد المسموح. احفظ المسودة ثم اطلب اعتماد مدير آخر.', 'This discount is above the allowed limit. Save the draft, then request approval from another manager.')}</span>
+            <button type="button" className="btn" disabled={busy} onClick={() => requestApproval()}>{L('طلب اعتماد الخصم', 'Request discount approval')}</button>
+          </div>
+        )}
+        {orderDiscountEst > 0 && <p className="qt-sub">{L('خصم الطلب', 'Order discount')}: {fmt(orderDiscountEst)} IQD. {L('تُحسب الأرقام النهائية عند الحفظ.', 'Final amounts are calculated on save.')}</p>}
         <label className="qt-field">{L('ملاحظة عامة', 'General note')}
           <textarea rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
@@ -282,5 +333,24 @@ function ProductPicker({ locale, customerId, alreadyAdded, onAdd, onClose }: {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Percent or fixed-amount discount. Values are whole numbers; the server enforces limits and approval. */
+function DiscountInput({ locale, value, max, onChange }: { locale: 'ar' | 'en'; value: DiscountDraft; max: number; onChange: (d: DiscountDraft) => void }) {
+  const L = (ar: string, en: string) => (locale === 'ar' ? ar : en);
+  const kind = value?.kind ?? 'PERCENT';
+  return (
+    <span className="qt-discount" style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+      <select aria-label={L('نوع الخصم', 'Discount type')} value={kind} onChange={(e) => onChange({ kind: e.target.value as 'PERCENT' | 'AMOUNT', value: value?.value ?? 0 })}>
+        <option value="PERCENT">%</option>
+        <option value="AMOUNT">IQD</option>
+      </select>
+      <input type="number" min={0} max={kind === 'PERCENT' ? 100 : Math.max(0, max)} step={1} value={value?.value ?? 0} aria-label={L('قيمة الخصم', 'Discount value')} style={{ width: 90 }}
+        onChange={(e) => {
+          const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
+          onChange(n > 0 ? { kind, value: kind === 'PERCENT' ? Math.min(100, n) : n } : null);
+        }} />
+    </span>
   );
 }

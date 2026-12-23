@@ -136,5 +136,26 @@
     ],
     "script": "storage/cleanup-so-smoke.ts (git-ignored)",
     "auditRows": "sales_order.smoke_cleanup recorded; earlier audit rows remain (append-only)"
+  },
+  "salesOrdersPricingVerified": {
+    "date": "2026-12-23",
+    "scope": "Sales Orders completion: shipping for manual orders, line and order discounts with approval, storefront convergence, handover invoice discount math",
+    "migration": "20261223220000_sales_order_pricing (additive: orders.shippingPending, shippingSnapshot, orderDiscountKind/Value/Amount; order_items.discountKind/Value/lineDiscount) applied to dev and test DBs",
+    "typecheck": "tsc --noEmit exit 0",
+    "vitest_new": "tests/integration/sales-orders-pricing.test.ts 7 passed (pure discount/allocation/proration, line+order discounts and totals, approval maker-checker, shipping pending, shipping parity with checkout, storefront single-record convergence)",
+    "vitest_full": "78 files, 579 tests passed",
+    "build": "next build exit 0 (storage/build-sales-orders-pricing.log)",
+    "browser": "storage/so-ops-smoke.mjs 10/10 OK, 0 console errors (after discount UI change)",
+    "dbIntegrity": "storage/so-db-verify.ts (read-only): drafts holding live reservations 0; reserved equals live reservations on all 33 balances; lineTotal = unitPrice*qty - lineDiscount everywhere checked; dev DB holds no order rows, so historical-record preservation is evidenced by the test DB migrating from scratch, not by existing production-like data",
+    "cleanup": "removed synthetic draft SO-2026-000002 (tag SO-OPS-SMOKE, trashed, no reservations) via storage/cleanup-so-smoke-2.ts; drafts left 0",
+    "limitations": [
+      "Below-cost restriction cannot be enforced: no cost price exists in the data model (Sku, OrderItem, SalesInvoice). Not invented.",
+      "Shipping rates are placeholder seed data (owner must supply real values). Governorates with no rule (e.g. KIRKUK) produce shippingPending and block issue.",
+      "Shipping-cost bearer: no approved policy found in the repo; manual orders follow the storefront rule (customer pays the fee, added to totalCod).",
+      "Order-level discount is shown as a single amount on the document; on handover invoices it is allocated pro-rata to lines. Invoices do not show a separate discount line.",
+      "Email delivery deferred until a provider is configured (not blocking).",
+      "Permission checks are enforced server-side (requireManage and route requirePermission); no separate customer-actor negative test was added.",
+      "Maker-checker decision screens and the issue click were not exercised in the browser (covered by integration tests)."
+    ]
   }
 }

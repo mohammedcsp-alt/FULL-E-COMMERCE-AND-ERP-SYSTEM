@@ -251,6 +251,18 @@
       "acceptance": "Sales orders list (views, counters, filters, columns, bulk, export), draft creation with product picker and availability, issue with single reservation, trash of drafts, maker-checker cancellation, preview/PDF/Excel, storefront isolation",
       "verification_evidence": "tsc exit 0; full vitest 77 files passed incl. tests/integration/sales-orders.test.ts (11 tests); next build exit 0; browser smoke storage/so-ops-smoke.mjs 10/10 OK, 0 console errors; migrations 20261223200000_sales_orders_module and 20261223210000_sales_order_lines applied",
       "blocker_reason": null
+    },
+    {
+      "id": "SO-PRICING",
+      "title": "Sales Orders completion: shipping, line/order discounts, storefront convergence, invoice discount math",
+      "dependencies": [
+        "SO-UPDATE"
+      ],
+      "priority": 0,
+      "status": "done",
+      "acceptance": "Shipping from the checkout rate service with pending-configuration state and snapshot; line and order discounts with DISCOUNT_OVERRIDE approval for sales orders; issue re-checks prices, discounts and shipping; handover invoices use discounted, prorated amounts; storefront orders appear once with one reservation set",
+      "verification_evidence": "tsc exit 0; full vitest 78 files / 579 tests passed incl. tests/integration/sales-orders-pricing.test.ts (7 tests); next build exit 0; browser smoke 10/10 OK; migration 20261223220000_sales_order_pricing applied; read-only DB integrity check clean",
+      "blocker_reason": null
     }
   ]
 }

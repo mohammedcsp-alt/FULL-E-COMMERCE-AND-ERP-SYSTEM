@@ -62,7 +62,9 @@ export default async function SalesOrderDetail({ params }: { params: Promise<{ i
       deliveryDate: day(o.deliveryDate) || null,
       shippingRequested: o.shippingRequested,
       generalNote: o.generalNote,
-      lines: o.items.map((i) => ({ skuId: i.skuId, sku: i.sku, title: i.title, qty: i.qty, unitPrice: i.unitPrice, note: i.note, available: i.available })),
+      orderDiscount: o.orderDiscount.kind && o.orderDiscount.kind !== 'NONE' ? { kind: o.orderDiscount.kind as 'PERCENT' | 'AMOUNT', value: Number(o.orderDiscount.value) } : null,
+      shippingPending: o.shippingPending,
+      lines: o.items.map((i) => ({ skuId: i.skuId, sku: i.sku, title: i.title, qty: i.qty, unitPrice: i.unitPrice, note: i.note, available: i.available, discount: i.discount ? { kind: i.discount.kind as 'PERCENT' | 'AMOUNT', value: Number(i.discount.value) } : null })),
     };
     return (
       <div className="ops ops-quotations">

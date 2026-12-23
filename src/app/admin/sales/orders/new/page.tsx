@@ -30,7 +30,7 @@ export default async function NewSalesOrder({ searchParams }: { searchParams: Pr
         locale={locale}
         customers={customers.map((c) => ({ id: c.id, label: label(c) }))}
         channels={SALES_CHANNELS.map((c) => ({ ...c }))}
-        initial={{ id: null, customerId: chosen?.id ?? '', salesChannel: '', issueDate: today, deliveryDate: null, shippingRequested: false, generalNote: null, lines: [] }}
+        initial={{ id: null, customerId: chosen?.id ?? '', salesChannel: '', issueDate: today, deliveryDate: null, shippingRequested: false, generalNote: null, orderDiscount: null, lines: [] }}
       />
     </div>
   );

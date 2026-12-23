@@ -53,16 +53,24 @@ export async function requestDiscountOverride(actor: CurrentUser, input: { quota
 }
 
 /** Guard for any discount write. Throws unless the percentage is within the limit or an approved override covers it. */
-export async function assertDiscountAllowed(tx: Tx, quotationId: string, percent: number): Promise<void> {
+export async function assertDiscountAllowed(tx: Tx, subjectId: string, percent: number, subjectType: 'quotation' | 'order' = 'quotation'): Promise<void> {
   if (!requiresDiscountOverride(percent)) return;
-  const approved = await tx.approvalRequest.findMany({ where: { kind: 'DISCOUNT_OVERRIDE', subjectId: quotationId, status: 'APPROVED' }, select: { payload: true } });
+  const approved = await tx.approvalRequest.findMany({ where: { kind: 'DISCOUNT_OVERRIDE', subjectType, subjectId, status: 'APPROVED' }, select: { payload: true } });
   const covered = approved.some((a) => Number((a.payload as { percent?: number }).percent) >= percent);
-  if (!covered) throw errors.validation(`A discount above ${DISCOUNT_LIMIT_PERCENT}% needs an approved DISCOUNT_OVERRIDE for this quotation`);
+  if (!covered) throw errors.validation(`A discount above ${DISCOUNT_LIMIT_PERCENT}% needs an approved DISCOUNT_OVERRIDE for this ${subjectType}`);
 }
 
 /** Called by the approval service inside the checker's transaction. */
 export async function applyDiscountOverrideInTx(tx: Tx, req: ApprovalRequest, actor: CurrentUser): Promise<string> {
   if (!actor.permissions.has(PERMISSIONS.APPROVAL_DECIDE)) throw errors.forbidden();
+  if (req.subjectType === 'order') {
+    const o = await tx.order.findUnique({ where: { id: req.subjectId }, select: { id: true, status: true, archivedAt: true } });
+    if (!o) throw errors.notFound('Sales order not found');
+    if (o.status !== 'DRAFT' || o.archivedAt) throw errors.conflict('The sales order is no longer a draft, so this discount override cannot apply');
+    const percent = Number((req.payload as { percent?: number }).percent);
+    await writeAudit(tx, { actorId: actor.id, action: 'sales_order.discount_override.approved', entityType: 'order', entityId: o.id, after: { percent, makerId: req.makerId, checkerId: actor.id } });
+    return o.id;
+  }
   const q = await tx.quotation.findUnique({ where: { id: req.subjectId }, select: { id: true, status: true } });
   if (!q) throw errors.notFound('Quotation not found');
   if (q.status !== 'DRAFT' && q.status !== 'SENT') throw errors.conflict('The quotation is no longer open for a discount override');

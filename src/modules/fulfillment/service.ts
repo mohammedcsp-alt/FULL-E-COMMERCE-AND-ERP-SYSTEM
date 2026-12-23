@@ -8,6 +8,7 @@ import { PERMISSIONS } from '@/lib/rbac';
 import type { CurrentUser } from '@/lib/session';
 import { consumeForHandover, releaseSkuReservations } from '@/modules/inventory/inventory';
 import { createShipmentForHandover } from '@/modules/accounting/shipments';
+import { allocateOrderDiscount } from '@/modules/sales/order-pricing';
 
 /**
  * TEMPORARY LOCAL FULFILLMENT MODULE (spec Phase 5, section 20).
@@ -309,9 +310,18 @@ export async function handOver(actor: CurrentUser, jobId: string, input: { couri
       await releaseSkuReservations(tx, { orderId: order.id, skuId, actorId: actor.id, reason: 'not handed over (shortage or rejection at packing)' });
     }
 
+    const orderDiscountShare = allocateOrderDiscount(order.items.map((i) => ({ id: i.id, lineTotal: i.lineTotal })), order.orderDiscountAmount);
     const shipment = await createShipmentForHandover(tx, {
       order,
-      acceptedLines: job.lines.map((l) => ({ skuId: l.orderItem.skuId, sku: l.orderItem.skuSnapshot, title: l.orderItem.titleSnapshot, unitPrice: l.orderItem.unitPrice, qty: acceptedOf(l) })),
+      acceptedLines: job.lines.map((l) => ({
+        skuId: l.orderItem.skuId,
+        sku: l.orderItem.skuSnapshot,
+        title: l.orderItem.titleSnapshot,
+        unitPrice: l.orderItem.unitPrice,
+        qty: acceptedOf(l),
+        orderQty: l.orderItem.qty,
+        netLineTotal: l.orderItem.lineTotal.sub(orderDiscountShare.get(l.orderItem.id) ?? 0),
+      })),
       courierId: input.courierId,
       trackingNote: input.trackingNote ?? null,
       actorId: actor.id,

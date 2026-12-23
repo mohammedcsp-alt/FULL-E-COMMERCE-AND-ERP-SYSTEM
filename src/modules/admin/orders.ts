@@ -12,7 +12,7 @@ export async function listAdminOrders(input: { status?: string; q?: string; page
   if (input.status && !(ORDER_STATUSES_LIST as readonly string[]).includes(input.status)) throw errors.validation('Unknown order status');
   const q = (input.q ?? '').trim().slice(0, 80);
   const where = {
-    ...(input.status ? { status: input.status as (typeof ORDER_STATUSES_LIST)[number] } : {}),
+    status: input.status ? (input.status as (typeof ORDER_STATUSES_LIST)[number]) : { not: 'DRAFT' as const },
     ...(q
       ? {
           OR: [

@@ -16,6 +16,7 @@ import { addHours } from '@/lib/time';
  */
 
 export const LOCAL_STATUS_LABELS: Record<OrderStatus, string> = {
+  DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   ON_HOLD_LOCAL: 'On hold',
   CANCELLATION_REQUESTED: 'Cancellation requested',
@@ -69,7 +70,7 @@ export function presentOrder(o: {
 }
 
 export async function listCustomerOrders(customerId: string, opts: { status?: OrderStatus; page: number; pageSize: number }) {
-  const where: Prisma.OrderWhereInput = { customerId, ...(opts.status ? { status: opts.status } : {}) };
+  const where: Prisma.OrderWhereInput = { customerId, status: opts.status ?? { not: 'DRAFT' } };
   const [rows, total] = await Promise.all([
     db.order.findMany({ where, orderBy: { submittedAt: 'desc' }, skip: (opts.page - 1) * opts.pageSize, take: opts.pageSize }),
     db.order.count({ where }),
@@ -79,7 +80,7 @@ export async function listCustomerOrders(customerId: string, opts: { status?: Or
 
 /** Owner-only read. Other customers receive NOT_FOUND (no existence leak). */
 export async function getCustomerOrder(customerId: string, orderId: string) {
-  const o = await db.order.findFirst({ where: { id: orderId, customerId }, include: { items: { orderBy: { createdAt: 'asc' } }, events: { orderBy: { occurredAt: 'asc' } }, cancellation: true } });
+  const o = await db.order.findFirst({ where: { id: orderId, customerId, status: { not: 'DRAFT' } }, include: { items: { orderBy: { createdAt: 'asc' } }, events: { orderBy: { occurredAt: 'asc' } }, cancellation: true } });
   if (!o) throw errors.notFound('Order not found');
   return {
     ...presentOrder(o),

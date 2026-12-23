@@ -29,15 +29,11 @@ export const DEFAULT_VALIDITY_DAYS = 7;
 const DAY_MS = 24 * 3600 * 1000;
 /** Business day boundaries for date filters follow Asia/Baghdad (UTC+3), as used across the admin. */
 const BAGHDAD_OFFSET = '+03:00';
-const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 export type QuoteItemInput = { skuId: string; qty: number; discountPct?: number; note?: string | null };
 
-export function newPublicId(): string {
-  let out = '';
-  for (const b of randomBytes(26)) out += CROCKFORD[b % 32];
-  return out;
-}
+import { newPublicId } from '@/lib/public-id';
+export { newPublicId };
 
 export async function expireDueQuotations(tx: Prisma.TransactionClient | typeof db = db) {
   await tx.quotation.updateMany({ where: { status: 'SENT', validUntil: { lt: new Date() } }, data: { status: 'EXPIRED' } });
@@ -376,6 +372,7 @@ export async function convertQuotation(actor: CurrentUser, id: string, input: { 
       ip: null,
       quoteHash,
       auditAction: 'order.submit.quotation',
+      source: 'QUOTATION',
       eventMetadata: { quotationNumber: q.quotationNumber },
     });
     await tx.quotation.update({ where: { id }, data: { status: 'CONVERTED', convertedOrderId: order.id, respondedAt: q.respondedAt ?? new Date(), version: { increment: 1 } } });

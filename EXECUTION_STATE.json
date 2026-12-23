@@ -1,7 +1,7 @@
 {
   "project": "SupplyNest Unified ERP",
   "updated": "2026-12-23",
-  "lastCompletedTask": "QUOT-UPDATE refinements (Quotations module: bulk actions, customer PDF/Excel/preview, availability gating, verification, smoke-record cleanup)",
+  "lastCompletedTask": "SO-UPDATE (Sales Orders module, UPDATE_REQUIREMENTS/03-Sales-Orders.docx)",
   "currentCommit": "this commit (see git log -1)",
   "consolidation": {
     "date": "2026-12-23",
@@ -12,7 +12,7 @@
     "startupPort": 3300,
     "startupScriptsRetargeted": "scripts/*: port 3300, scheduled task UnifiedERP-Supervisor, mutex UnifiedErpSupervisor, container unified-erp-pg. Original B2B-STORE task, container and port 3200 are not referenced."
   },
-  "currentMigration": "20261222120000_customer_grid",
+  "currentMigration": "20261223210000_sales_order_lines",
   "activeWork": null,
   "lastVerified": {
     "typecheck": "exit 0 at 934e16a",
@@ -50,17 +50,15 @@
   ],
   "realDataMigration": "DEFERRED (owner decision): migrate b2b_store_dev records only after the unified app is completed, tested and manually accepted. Do not read/copy/modify/delete original records.",
   "currentModule": {
-    "name": "Quotations (QUOT-UPDATE)",
-    "document": "UPDATE_REQUIREMENTS/02-Quotations.docx (project root; private, git-ignored)",
-    "status": "implemented and verified locally; local commit only, not pushed (push not authorized)",
-    "workingPage": "http://127.0.0.1:3300/admin/sales/quotations",
+    "name": "Sales Orders (SO-UPDATE)",
+    "document": "UPDATE_REQUIREMENTS/03-Sales-Orders.docx (private, git-ignored; screenshots reviewed)",
+    "status": "implemented and verified locally; local commit only, not pushed (push not authorized for this module)",
+    "workingPage": "http://127.0.0.1:3300/admin/sales/orders",
     "screens": [
-      "list with views, filters, columns, sorting, paging, row selection",
-      "bulk action bar: PDF and Excel export; move to trash (drafts); cancel with reason (eligible quotations); restore from trash",
-      "create/edit draft with customer, dates, lines, line discounts, notes and availability (staff with inventory.view only)",
-      "read-only issued view with product search, public identifier and timeline",
-      "customer-facing preview (Arabic or English, iframe srcDoc) with print, PDF download and Excel export",
-      "trash (drafts) and restore"
+      "list: active/trash views, status counters, search, filter panel (status, customer, delivery notice, channel, date field and presets), configurable columns saved per browser, sortable headers, row menu, bulk PDF/Excel and move-to-trash/restore, pagination",
+      "new order: branch, currency, customer, sales channel, issue and delivery dates, product picker (name/SKU/barcode, in stock/out of stock, availability), lines with quantity and note, shipping flag, general note, save draft / issue",
+      "detail: read-only for issued orders with fulfilment, delivery notice, invoices, timeline and internal notes; drafts open in the editor; issue, trash, restore, cancellation request and second-manager decision",
+      "preview (Arabic/English, print, PDF, Excel) with the same renderer as exports; availability and internal notes never shown to customers"
     ]
   },
   "customersBlockers": [
@@ -109,5 +107,34 @@
       "quotations": 0,
       "customers": 6
     }
+  },
+  "salesOrdersDecisions": [
+    "One engine: manual and quotation-converted orders use commerce/checkout insertOrderInTx; storefront orders keep ORD- numbers, manual and quotation orders use SO-YYYY-NNNNNN (sales_order_number_seq).",
+    "Drafts are Order rows with status DRAFT: no reservation, no fulfilment job, hidden from the storefront and from /admin/orders. Issuing locks the row, re-prices every line against the current tier (any change refuses with PRICE_CHANGED), reserves once, creates the fulfilment job and an event, and audits.",
+    "Duplicate prevention: one product per order line (change the quantity instead); a second issue of the same draft is refused (CONFLICT); concurrent issues serialise on the row lock.",
+    "Issued orders are not edited. Cancellation of an issued order uses the existing maker-checker flow: the requester cannot decide (FORBIDDEN); approval releases reservations once.",
+    "Only drafts can be moved to trash (same rule as quotations); issued orders are cancelled instead.",
+    "Permissions reuse existing order.view, order.edit (manage) and order.cancel.approve (decision). No new role or permission was added.",
+    "Shipping: the flag and an explicit zero shipping fee are stored; the courier-based shipping fee is not calculated for manual orders yet (deferred).",
+    "Discounts: manual sales order lines carry the tier price only; approved line discounts remain a quotation feature (deferred for sales orders).",
+    "Email to customer: deferred (no email service configured).",
+    "The sidebar entry \"أوامر البيع\" now opens the new module; the storefront order monitor is kept as \"طلبات المتجر\" at /admin/orders."
+  ],
+  "salesOrdersVerified": {
+    "typecheck": "tsc --noEmit exit 0",
+    "migrations": "20261223200000_sales_orders_module (enum DRAFT, source/channel/branch/publicId/dates/notes/archive columns, order_notes, backfill) and 20261223210000_sales_order_lines (order_items.note, sales_order_number_seq); a first deploy failed on same-transaction enum use and was rolled back cleanly before retry",
+    "vitest_focused": "sales-orders.test.ts 11 passed; checkout, quotation and reservation suites passed",
+    "vitest_full": "77 files passed",
+    "build": "next build exit 0",
+    "browser": "storage/so-ops-smoke.mjs 10/10 OK, 0 console errors: list counters and table, filter panel, column control, view switch, draft creation through the product picker, draft editor actions, preview without availability, PDF and Excel downloads, move to trash",
+    "not_exercised_in_browser": "issue click (issuing changes stock; covered by integration tests), bulk export link with trashed rows (trash was empty at run time; export endpoints verified directly), maker-checker decision screens"
+  },
+  "salesOrdersCleanup": {
+    "date": "2026-12-23",
+    "removed": [
+      "SO-2026-000001 (synthetic draft from the browser smoke, tagged line note SO-OPS-SMOKE; never issued; no reservations)"
+    ],
+    "script": "storage/cleanup-so-smoke.ts (git-ignored)",
+    "auditRows": "sales_order.smoke_cleanup recorded; earlier audit rows remain (append-only)"
   }
 }

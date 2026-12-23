@@ -33,10 +33,17 @@ enum OtpPurpose {
 }
 
 enum OrderStatus {
+  DRAFT
   SUBMITTED
   ON_HOLD_LOCAL
   CANCELLATION_REQUESTED
   CANCELLED
+}
+
+enum OrderSource {
+  STOREFRONT
+  MANUAL
+  QUOTATION
 }
 
 enum ReservationStatus {
@@ -213,6 +220,7 @@ model User {
   quotationsFor    Quotation[]              @relation("quotationCustomer")
   quotationsMade   Quotation[]              @relation("quotationCreator")
   quotationNotes   QuotationNote[]          @relation("quotationNoteAuthor")
+  orderNotes       OrderNote[]              @relation("orderNoteAuthor")
   deliveryNotesIssued DeliveryNote[]        @relation("deliveryNoteIssuer")
   salesReturnsRequested SalesReturn[]       @relation("salesReturnRequester")
   salesReturnsApproved  SalesReturn[]       @relation("salesReturnApprover")
@@ -902,6 +910,18 @@ model Order {
   submittedAt         DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime    @updatedAt @db.Timestamptz(3)
   fulfillmentLockedAt DateTime?   @db.Timestamptz(3)
+  source              OrderSource @default(STOREFRONT)
+  salesChannel        String      @default("WHOLESALE") @db.VarChar(20)
+  branchCode          String      @default("MAIN") @db.VarChar(20)
+  publicId            String?     @unique @db.VarChar(40)
+  issueDate           DateTime?   @db.Date
+  deliveryDate        DateTime?   @db.Date
+  shippingRequested   Boolean     @default(false)
+  generalNote         String?     @db.VarChar(1000)
+  createdById         String?     @db.Uuid
+  issuedAt            DateTime?   @db.Timestamptz(3)
+  archivedAt          DateTime?   @db.Timestamptz(3)
+  noteLog             OrderNote[]
 
   customer          User                   @relation("orderCustomer", fields: [customerId], references: [id], onDelete: Restrict)
   items             OrderItem[]
@@ -922,7 +942,23 @@ model Order {
 
   @@index([customerId, submittedAt])
   @@index([status])
+  @@index([archivedAt])
   @@map("orders")
+}
+
+/** Internal staff notes on a sales order (never shown to the customer). */
+model OrderNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  orderId   String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String   @db.VarChar(1000)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  author User  @relation("orderNoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@map("order_notes")
 }
 
 model OrderItem {
@@ -936,6 +972,7 @@ model OrderItem {
   unitPrice       Decimal  @db.Decimal(18, 0)
   lineTotal       Decimal  @db.Decimal(18, 0)
   priceLevelCode  String   @db.VarChar(40)
+  note            String?  @db.VarChar(300)
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)

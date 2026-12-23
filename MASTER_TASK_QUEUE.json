@@ -1,6 +1,6 @@
 {
   "project": "SupplyNest Unified ERP",
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "tasks": [
     {
       "id": "P01-audit",
@@ -238,6 +238,18 @@
       "status": "done",
       "acceptance": "Screens 1-6 of 02-Quotations.docx implemented; line discounts use the approved DISCOUNT_OVERRIDE policy; trash and restore; notes and timeline; tests green",
       "verification_evidence": "tsc exit 0; vitest 75 files/556 tests; quotations-module.test.ts (5 tests); migration 20261223100000_quotations_module applied",
+      "blocker_reason": null
+    },
+    {
+      "id": "SO-UPDATE",
+      "title": "Sales Orders module update per UPDATE_REQUIREMENTS/03-Sales-Orders.docx",
+      "dependencies": [
+        "QUOT-UPDATE"
+      ],
+      "priority": 0,
+      "status": "done",
+      "acceptance": "Sales orders list (views, counters, filters, columns, bulk, export), draft creation with product picker and availability, issue with single reservation, trash of drafts, maker-checker cancellation, preview/PDF/Excel, storefront isolation",
+      "verification_evidence": "tsc exit 0; full vitest 77 files passed incl. tests/integration/sales-orders.test.ts (11 tests); next build exit 0; browser smoke storage/so-ops-smoke.mjs 10/10 OK, 0 console errors; migrations 20261223200000_sales_orders_module and 20261223210000_sales_order_lines applied",
       "blocker_reason": null
     }
   ]

@@ -8,7 +8,7 @@ import type { getQuotation } from './quotations';
 export type DocLang = 'ar' | 'en';
 export type QuotationForDoc = Awaited<ReturnType<typeof getQuotation>>;
 
-const esc = (v: unknown) =>
+export const esc = (v: unknown) =>
   String(v ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -16,9 +16,9 @@ const esc = (v: unknown) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const fmt = (v: string | number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(v));
+export const fmt = (v: string | number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(v));
 
-const dateOf = (d: Date | string | null, lang: DocLang) =>
+export const dateOf = (d: Date | string | null, lang: DocLang) =>
   d
     ? new Intl.DateTimeFormat(lang === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Baghdad', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(d))
     : '—';
@@ -163,7 +163,7 @@ function renderOne(q: QuotationForDoc, lang: DocLang, index: number, total: numb
   </section>`;
 }
 
-const CSS = `
+export const DOCUMENT_CSS = `
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:#1d2330;font-family:"Segoe UI","Noto Sans Arabic","Tahoma",system-ui,sans-serif;font-size:12px;line-height:1.5}
 .page{position:relative;min-height:273mm;padding:12mm 14mm 16mm;page-break-after:always;overflow:hidden}
@@ -209,5 +209,5 @@ table.lines{width:100%;border-collapse:collapse;margin-top:6px}
 export function renderQuotationDocument(quotations: QuotationForDoc[], lang: DocLang): string {
   const title = quotations.length === 1 ? `${STRINGS[lang].title} ${quotations[0].quotationNumber}` : `${STRINGS[lang].title} (${quotations.length})`;
   const pages = quotations.map((q, i) => renderOne(q, lang, i, quotations.length)).join('\n');
-  return `<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>${CSS}@page{size:A4;margin:0}</style></head><body>${pages}</body></html>`;
+  return `<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>${DOCUMENT_CSS}@page{size:A4;margin:0}</style></head><body>${pages}</body></html>`;
 }

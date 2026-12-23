@@ -12,6 +12,7 @@ import { reserveLines } from '@/modules/inventory/inventory';
 import { notify } from '@/modules/notifications/notify';
 import { buildQuote, presentQuote, type Quote } from './quote';
 import { ensureFulfillmentJob } from '@/modules/fulfillment/service';
+import { newPublicId } from '@/lib/public-id';
 
 /**
  * Idempotent order placement (ORD-01, CHECKOUT, P03, T024/T025, ACX-02).
@@ -36,6 +37,12 @@ function requestHashOf(input: PlaceOrderInput): string {
 
 function isUniqueViolation(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
+}
+
+/** Manual and quotation-converted orders use the sales numbering (SO-YYYY-NNNNNN); storefront orders keep ORD-. */
+export async function nextSalesOrderNumber(tx: Tx): Promise<string> {
+  const rows = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('sales_order_number_seq') AS n`;
+  return `SO-${new Date().getUTCFullYear()}-${String(rows[0].n).padStart(6, '0')}`;
 }
 
 export async function nextOrderNumber(tx: Tx): Promise<string> {
@@ -83,13 +90,22 @@ export async function insertOrderInTx(
     ip: string | null;
     quoteHash: string;
     auditAction: 'order.submit' | 'order.submit.quotation';
+    source?: 'STOREFRONT' | 'QUOTATION' | 'MANUAL';
+    salesChannel?: string;
     eventMetadata?: Record<string, unknown>;
   },
 ) {
-  const orderNumber = await nextOrderNumber(tx);
+  const source = input.source ?? 'STOREFRONT';
+  const orderNumber = source === 'STOREFRONT' ? await nextOrderNumber(tx) : await nextSalesOrderNumber(tx);
+  const now = new Date();
   const order = await tx.order.create({
     data: {
       orderNumber,
+      publicId: newPublicId(),
+      source,
+      salesChannel: input.salesChannel ?? 'WHOLESALE',
+      issueDate: new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baghdad' }).format(now)}T00:00:00.000Z`),
+      issuedAt: now,
       customerId: input.customerId,
       status: 'SUBMITTED',
       subtotal: input.draft.subtotal,

@@ -1,4 +1,4 @@
-// Project-scoped Stop hook for B2B-STORE (V3.3).
+// Project-scoped Stop hook for SupplyNest Unified ERP (V3.3).
 // Reads MASTER_TASK_QUEUE.json. If an executable task is still pending (status "pending" and every dependency "done"),
 // it blocks the stop once per distinct progress state and names the next task. It allows the stop when:
 //   - nothing executable remains (all actionable tasks are done or blocked),
@@ -30,6 +30,24 @@ function allow(note) {
 function block(reason) {
   process.stdout.write(JSON.stringify({ decision: 'block', reason }));
   process.exit(0);
+}
+
+// Normalizes a queue priority to a number so tasks can be ordered.
+// Accepts numbers (1, 2.5) and strings such as "P1", "p2", "3". Anything else (missing, null, "high", NaN) ranks last.
+function priorityRank(priority) {
+  if (typeof priority === 'number' && Number.isFinite(priority)) return priority;
+  if (typeof priority === 'string') {
+    const m = priority.trim().match(/^P?(\d+(?:\.\d+)?)$/i);
+    if (m) return Number(m[1]);
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
+// Lowest rank first; ties keep the order in which tasks appear in the queue.
+function pickNext(tasks) {
+  return tasks
+    .map((task, index) => ({ task, index, rank: priorityRank(task.priority) }))
+    .sort((a, b) => (a.rank === b.rank ? a.index - b.index : a.rank < b.rank ? -1 : 1))[0].task;
 }
 
 function loadQueue() {
@@ -80,10 +98,10 @@ function main() {
   fs.mkdirSync(path.dirname(statePath), { recursive: true });
   fs.writeFileSync(statePath, JSON.stringify({ lastSignature: signature, updated: new Date().toISOString() }, null, 2));
 
-  const next = executable.sort((a, b) => (a.priority || 'P9').localeCompare(b.priority || 'P9'))[0];
+  const next = pickNext(executable);
   block(
     `MASTER_TASK_QUEUE.json still has ${executable.length} executable pending task(s). Next: ${next.id} - ${next.title}. ` +
-      `Acceptance: ${next.acceptance}. Implement it, verify it, record evidence and set its status to "done" in MASTER_TASK_QUEUE.json, then continue with the next executable task. ` +
+      `Acceptance: ${next.acceptance || 'see queue entry'}. Implement it, verify it, record evidence and set its status to "done" in MASTER_TASK_QUEUE.json, then continue with the next executable task. ` +
       `If it is genuinely blocked, set status to "blocked" with a blocker_reason and continue with independent tasks.`,
   );
 }

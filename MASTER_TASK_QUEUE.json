@@ -227,6 +227,18 @@
       "acceptance": "Screens follow screenshots 1-4; create/edit/archive/restore/import work; permissions enforced; migration applied; deleted accounts cannot sign in",
       "verification_evidence": "tsc 0; eslint 0; vitest unit 23 files; customer-grid unit 17 tests; browser smoke 20/20 with 0 console errors; live DB drift check: none",
       "blocker_reason": "price slider not defined; staff-created credentials flow not defined; categories have no management screen"
+    },
+    {
+      "id": "QUOT-UPDATE",
+      "title": "Quotations module update per UPDATE_REQUIREMENTS/02-Quotations.docx",
+      "dependencies": [
+        "P06-sku-dimensions-tags"
+      ],
+      "priority": 0,
+      "status": "done",
+      "acceptance": "Screens 1-6 of 02-Quotations.docx implemented; line discounts use the approved DISCOUNT_OVERRIDE policy; trash and restore; notes and timeline; tests green",
+      "verification_evidence": "tsc exit 0; vitest 75 files/556 tests; quotations-module.test.ts (5 tests); migration 20261223100000_quotations_module applied",
+      "blocker_reason": null
     }
   ]
 }

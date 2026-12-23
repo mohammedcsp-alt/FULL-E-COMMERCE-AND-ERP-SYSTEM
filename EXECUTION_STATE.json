@@ -1,7 +1,7 @@
 {
   "project": "SupplyNest Unified ERP",
-  "updated": "2026-12-22",
-  "lastCompletedTask": "CUST-GRID (Customers module, 01-Customers.docx)",
+  "updated": "2026-12-23",
+  "lastCompletedTask": "QUOT-UPDATE (Quotations module, UPDATE_REQUIREMENTS/02-Quotations.docx)",
   "currentCommit": "934e16a",
   "consolidation": {
     "date": "2026-12-23",
@@ -43,18 +43,39 @@
   ],
   "incidents": [
     "2026-12-22: first test:e2e run lacked DATABASE_URL in .env.test, so migrate and seed targeted supplynest_unified_dev (passwords of seeded accounts reset to the dev password). Fixed by adding DATABASE_URL to .env.test (local, gitignored).",
-    "2026-12-22: customers grid browser smoke runs (about 8) created synthetic test customers in supplynest_unified_dev (phones 0770xxxxxxx, names Smoke Customer / Imported Smoke). Audit rows are append-only and remain. Not yet cleaned up."
+    "2026-12-22: customers grid browser smoke runs (about 8) created synthetic test customers in supplynest_unified_dev (phones 0770xxxxxxx, names Smoke Customer / Imported Smoke). Audit rows are append-only and remain. Not yet cleaned up.",
+    "2026-12-23: Quotations browser smoke runs created synthetic quotations (QT-2026-0000xx) in supplynest_unified_dev, most now in the trash. Not cleaned up. Repeated logins hit the 5-per-15-minutes login rate limit (429) during testing."
   ],
   "realDataMigration": "DEFERRED (owner decision): migrate b2b_store_dev records only after the unified app is completed, tested and manually accepted. Do not read/copy/modify/delete original records.",
   "currentModule": {
-    "name": "Customers (CUST-GRID)",
-    "document": "UPDATE_REQUIREMENTS/01-Customers.docx (project root; private, git-ignored)",
-    "status": "complete with blockers listed below",
-    "workingPage": "http://127.0.0.1:3300/admin/customers"
+    "name": "Quotations (QUOT-UPDATE)",
+    "document": "UPDATE_REQUIREMENTS/02-Quotations.docx (project root; private, git-ignored)",
+    "status": "implemented; local commit only, not pushed (push not authorized for this module)",
+    "workingPage": "http://127.0.0.1:3300/admin/sales/quotations",
+    "screens": [
+      "list with views, filters, columns, sorting, paging",
+      "create/edit draft with customer, dates, lines, line discounts, notes and availability",
+      "read-only issued view with product search (name/SKU/barcode), public identifier and timeline",
+      "trash (drafts) and restore"
+    ]
   },
   "customersBlockers": [
     "Price slider (شريحة السعر) is not in the data model; column and field not implemented. Owner must define its meaning.",
     "Staff-created customers get an unguessable password; no reset/invite flow exists, so they cannot sign in until credentials are issued. Owner must choose the flow.",
     "Customer categories (التصنيف) table exists but has no management screen; the dropdown shows only None until categories are created in the database."
-  ]
+  ],
+  "previousModule": {
+    "name": "Customers (CUST-GRID)",
+    "document": "UPDATE_REQUIREMENTS/01-Customers.docx (project root; private, git-ignored)",
+    "status": "complete with blockers listed below",
+    "workingPage": "http://127.0.0.1:3300/admin/customers"
+  },
+  "quotationsVerified": {
+    "typecheck": "tsc --noEmit exit 0",
+    "migration": "20261223100000_quotations_module applied (prisma migrate deploy); backfill for issue date, public id and list price",
+    "vitest": "75 files, 556 tests passed (includes tests/integration/quotations-module.test.ts)",
+    "build": "next build exit 0",
+    "browser": "smoke passed on http://127.0.0.1:3300: login, list, filter panel, columns menu, trash view, create draft with 5% line discount (14,250), internal note, move to trash, trashed read-only view; 0 console errors",
+    "layout": "product table fits at 1440px; horizontal scroll remains at 1024px (about 50px)"
+  }
 }

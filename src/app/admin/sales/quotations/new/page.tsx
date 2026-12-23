@@ -1,10 +1,11 @@
-import { PageHeader, Card } from '@/components/ui';
+import { PageHeader } from '@/components/ui';
 import { PERMISSIONS } from '@/lib/rbac';
 import { db } from '@/lib/db';
 import { gatePage } from '@/app/admin/_lib/gate';
 import { DEFAULT_VALIDITY_DAYS } from '@/modules/sales/quotations';
-import { QuotationEditor } from '../../_components/QuotationEditor';
+import { QuotationDraftForm } from '../../_components/QuotationDraftForm';
 import '../../../css/operations.css';
+import '../../../css/quotations.css';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,30 +17,34 @@ export default async function NewQuotation({ searchParams }: { searchParams: Pro
   const customers = await db.user.findMany({
     where: { userType: 'CUSTOMER', status: 'ACTIVE' },
     orderBy: { phone: 'asc' },
-    take: 200,
-    select: { id: true, phone: true, customerProfile: { select: { displayName: true } } },
+    take: 300,
+    select: { id: true, phone: true, customerProfile: { select: { displayName: true, legalName: true } } },
   });
+  const label = (c: (typeof customers)[number]) => `${c.phone} · ${c.customerProfile?.legalName ?? c.customerProfile?.displayName ?? ''}`.trim();
   const chosen = customers.find((c) => c.id === sp.customer);
+  const today = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
   return (
-    <div className="ops">
-      <PageHeader title={L('عرض سعر جديد', 'New quotation')} subtitle={L('اختر العميل ثم أضف المنتجات. الأسعار حسب فئة العميل الحالية.', 'Choose the customer, then add products. Prices follow the customer’s current tier.')} />
-      <Card title={L('العميل', 'Customer')}>
-        <form method="GET" className="adm-filters">
-          <div className="field">
-            <label htmlFor="qt-customer">{L('العميل', 'Customer')}</label>
-            <select id="qt-customer" name="customer" defaultValue={chosen?.id ?? ''}>
-              <option value="">{L('اختر…', 'Choose…')}</option>
-              {customers.map((c) => (<option key={c.id} value={c.id}>{c.phone} · {c.customerProfile?.displayName ?? ''}</option>))}
-            </select>
-          </div>
-          <div className="adm-filter-actions"><button type="submit" className="btn">{L('متابعة', 'Continue')}</button></div>
-        </form>
-      </Card>
-      {chosen && (
-        <Card title={L('المنتجات', 'Products')}>
-          <QuotationEditor locale={locale} initial={{ customerId: chosen.id, validityDays: DEFAULT_VALIDITY_DAYS, notes: null, terms: null, items: [] }} />
-        </Card>
-      )}
+    <div className="ops ops-quotations">
+      <PageHeader
+        title={L('عرض سعر جديد', 'New quotation')}
+        subtitle={L('عروض الأسعار › جديد', 'Quotations › New')}
+      />
+      <QuotationDraftForm
+        locale={locale}
+        canManage
+        customers={customers.map((c) => ({ id: c.id, label: label(c) }))}
+        initial={{
+          customerId: chosen?.id ?? '',
+          customerLabel: chosen ? label(chosen) : '',
+          issueDate: today,
+          validityDays: DEFAULT_VALIDITY_DAYS,
+          notes: null,
+          terms: null,
+          items: [],
+          notesLog: [],
+          timeline: [],
+        }}
+      />
     </div>
   );
 }

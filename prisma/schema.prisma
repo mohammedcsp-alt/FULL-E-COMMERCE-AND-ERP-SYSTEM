@@ -212,6 +212,7 @@ model User {
   creditNotesMade  CreditNote[]              @relation("creditNoteCreator")
   quotationsFor    Quotation[]              @relation("quotationCustomer")
   quotationsMade   Quotation[]              @relation("quotationCreator")
+  quotationNotes   QuotationNote[]          @relation("quotationNoteAuthor")
   deliveryNotesIssued DeliveryNote[]        @relation("deliveryNoteIssuer")
   salesReturnsRequested SalesReturn[]       @relation("salesReturnRequester")
   salesReturnsApproved  SalesReturn[]       @relation("salesReturnApprover")
@@ -1756,11 +1757,18 @@ model Quotation {
   updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
   sentAt           DateTime?       @db.Timestamptz(3)
   respondedAt      DateTime?       @db.Timestamptz(3)
+  /** Issue date shown in the list; editable while a draft. */
+  issueDate        DateTime        @default(now()) @db.Timestamptz(3)
+  /** Set when a draft is moved to the trash ("عروض الأسعار في المهملات"). Restorable. */
+  archivedAt       DateTime?       @db.Timestamptz(3)
+  /** Public identifier shown on the quotation (copyable). Generated on create. */
+  publicId         String?         @unique @db.VarChar(40)
 
   customer       User            @relation("quotationCustomer", fields: [customerId], references: [id], onDelete: Restrict)
   createdBy      User            @relation("quotationCreator", fields: [createdById], references: [id], onDelete: Restrict)
   convertedOrder Order?          @relation("quotationOrder", fields: [convertedOrderId], references: [id], onDelete: Restrict)
   items          QuotationItem[]
+  notesLog       QuotationNote[]
 
   @@index([customerId, status])
   @@index([status, validUntil])
@@ -1776,12 +1784,32 @@ model QuotationItem {
   qty           Int
   unitPrice     Decimal @db.Decimal(18, 0)
   lineTotal     Decimal @db.Decimal(18, 0)
+  /** Tier price before discount. unitPrice = listUnitPrice less discountPct, rounded to whole IQD. */
+  listUnitPrice Decimal @default(0) @db.Decimal(18, 0)
+  /** Whole percentage 0–100. Above DISCOUNT_LIMIT_PERCENT it needs an approved DISCOUNT_OVERRIDE. */
+  discountPct   Int     @default(0)
+  note          String? @db.VarChar(300)
 
   quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   sku       Sku       @relation(fields: [skuId], references: [id], onDelete: Restrict)
 
   @@unique([quotationId, skuId])
   @@map("quotation_items")
+}
+
+/** Internal notes on a quotation (timeline). Application code only inserts. */
+model QuotationNote {
+  id          String   @id @default(uuid()) @db.Uuid
+  quotationId String   @db.Uuid
+  authorId    String   @db.Uuid
+  body        String   @db.VarChar(1000)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  author    User      @relation("quotationNoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([quotationId, createdAt])
+  @@map("quotation_notes")
 }
 
 

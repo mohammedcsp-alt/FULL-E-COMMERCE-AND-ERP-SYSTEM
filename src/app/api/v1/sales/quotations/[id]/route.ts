@@ -7,8 +7,12 @@ import { getQuotation, updateDraftQuotation } from '@/modules/sales/quotations';
 export const dynamic = 'force-dynamic';
 
 const updateSchema = z.object({
-  items: z.array(z.object({ skuId: z.string().uuid(), qty: z.number().int().min(1).max(100000) })).min(1).max(200),
+  items: z
+    .array(z.object({ skuId: z.string().uuid(), qty: z.number().int().min(1).max(100000), discountPct: z.number().int().min(0).max(100).optional(), note: z.string().trim().max(300).nullable().optional() }))
+    .min(1)
+    .max(200),
   validityDays: z.number().int().min(1).max(90).optional(),
+  issueDate: z.string().datetime().nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
   terms: z.string().trim().max(1000).nullable().optional(),
 });

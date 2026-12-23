@@ -169,7 +169,7 @@ describe('V3.4 quotations (SAL-03, D-SAL-02)', () => {
     await expect(createQuotation(accountant, { customerId: customer.id, items: [{ skuId: sku.skuId, qty: 1 }] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const manager = await actorFor(STAFF.manager);
     const q = await createQuotation(manager, { customerId: customer.id, items: [{ skuId: sku.skuId, qty: 1 }] });
-    const list = await listQuotations({ q: q.quotationNumber, status: '', page: 1, pageSize: 25 });
+    const list = await listQuotations({ q: q.quotationNumber, status: '', customerId: '', view: 'active', dateField: 'issue', from: '', to: '', sort: 'createdAt', dir: 'desc', page: 1, pageSize: 25 });
     expect(list.items.map((i) => i.id)).toContain(q.id);
     await expect(getQuotation(randomUUID())).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });

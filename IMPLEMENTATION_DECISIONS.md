@@ -76,3 +76,11 @@ Decisions are numbered and not revisited without a new entry.
 - Price rules: the customer's tier price is authoritative. A lower file unit price becomes a line discount (AMOUNT, per-unit × qty) so the discount limit and override approval apply. A higher price is refused. Master prices are never changed.
 - Upload guard: multipart is accepted only on allow-listed path segments (`/imports/`), so the import routes live under `/imports/`. The guard was not loosened.
 - Route rename note: the first routes were created under `/import/`, which the upload guard rejects. They were moved to `/imports/` and stale generated types were removed.
+
+## D-12 — Delivery Notifications (DN-UPDATE)
+- Invoice-gating superseded: the requirements document says invoices issue at handover and must not gate the delivery note. The invoice is a reference only (`invoiceId`, set on issue).
+- Stock neutrality: creating, updating, staging, printing or exporting a note never moves stock. Stock moves only at handover in the existing flow. Remaining quantity is derived from open and issued notes (no stored counter), and a prepared quantity is bounded by the active reservation.
+- Auto-creation: "automatic" means pre-fill from an eligible order on request, not a background job. A background job would risk duplicate documents.
+- Warehouse: no warehouse table exists, so the single branch `MAIN` is used. Multi-warehouse is a future decision.
+- Customer-facing status is not changed by notes. Picking, packing and the fulfilment job stay the source of truth; the note shows fulfilment status read-only.
+- Reports and analytics: not integrated in this update (limitation).

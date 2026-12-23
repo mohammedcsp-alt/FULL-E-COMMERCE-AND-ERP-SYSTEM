@@ -43,3 +43,12 @@ Detailed task status: `MASTER_TASK_QUEUE.json`. Resume point: `EXECUTION_STATE.j
 - Preview is read-only. Confirm fills the draft form; the draft save re-validates prices, discount limits and stock.
 - Verification: tsc 0; vitest 79 files / 587 tests; next build 0; browser import smoke OK, 0 console errors.
 - Working page: http://127.0.0.1:3300/admin/sales/orders
+
+## DN-UPDATE — Delivery Notifications (2026-12-23)
+- Status: implemented and verified locally; committed locally; NOT pushed.
+- Register, create (manual or pre-filled from an eligible order), detail, edit (draft only), print, PDF and Excel export, cancel (issued), archive/restore.
+- Workflow: DRAFT -> PREPARATION -> COUNTING_PENDING -> COUNTING -> ISSUED. No backward moves. Issue needs all counted quantities, a non-zero total, and a reason if any line is partial.
+- Migrations: 20261223224900_delivery_note_status_values and 20261223230000_delivery_notifications (both applied).
+- Verification: tsc 0; vitest 79 files / 594 tests passed; next build 0; browser smoke 10/10 OK, 0 console errors (after the login rate-limit window reset; the limit was not bypassed).
+- Working page: http://127.0.0.1:3300/admin/sales/delivery-notes
+- Limitations: see EXECUTION_STATE.json deliveryNotificationsVerified.limitations.

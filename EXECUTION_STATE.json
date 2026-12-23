@@ -179,5 +179,37 @@
       "Preview statuses for quantity edits are recomputed in the browser; server validation on save is authoritative.",
       "Import does not write an audit row (preview is read-only); the draft save writes sales_order.create / update audit entries."
     ]
+  },
+  "deliveryNotificationsVerified": {
+    "module": "04-Delivery-Notifications",
+    "date": "2026-12-23",
+    "status": "implemented, verified locally; NOT pushed (awaiting owner authorization)",
+    "migrations": [
+      "20261223224900_delivery_note_status_values (enum values, own migration per 55P04)",
+      "20261223230000_delivery_notifications (lines, events, publicId, invoice reference, nullable issue fields)"
+    ],
+    "verification": {
+      "tsc": "exit 0",
+      "vitest": "79 files / 594 tests passed (incl. tests/integration/sales-v34-delivery-notes.test.ts, 13 tests)",
+      "nextBuild": "exit 0, log storage/build-delivery-notifications.log",
+      "browserSmoke": "10/10 OK, 0 console errors (demo order SO-2026-000006; login rate limit window cleared, not bypassed)"
+    },
+    "routes": [
+      "/admin/sales/delivery-notes",
+      "/admin/sales/delivery-notes/new",
+      "/admin/sales/delivery-notes/[id]",
+      "/admin/sales/delivery-notes/[id]/edit",
+      "/admin/sales/delivery-notes/[id]/print",
+      "/api/v1/sales/delivery-notes/*"
+    ],
+    "workingPage": "http://127.0.0.1:3300/admin/sales/delivery-notes",
+    "limitations": [
+      "no warehouse table; single branch MAIN",
+      "no background auto-creation; pre-fill from an eligible order on request",
+      "customer-facing status not changed by notes",
+      "picking, packing, parcel barcodes, manifests, couriers, returns and analytics integrated read-only or not at all",
+      "prisma format reformatted schema.prisma (large harmless diff)",
+      "owner manual testing pending"
+    ]
   }
 }

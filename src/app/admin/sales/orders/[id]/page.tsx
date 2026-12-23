@@ -151,6 +151,7 @@ export default async function SalesOrderDetail({ params }: { params: Promise<{ i
           <div className="qt-section-title"><strong>{L('الإصدار والتسليم والفوترة', 'Issue, delivery and invoicing')}</strong></div>
           <ul className="qt-events">
             <li>{L('إشعارات التسليم', 'Delivery notices')}: {o.deliveryNotices.length === 0 ? '—' : o.deliveryNotices.map((d) => `${d.deliveryNoteNumber} (${d.status})`).join(' · ')}</li>
+            {o.status === 'SUBMITTED' && <li><Link href={`/admin/sales/delivery-notes/new?orderId=${o.id}`}>{L('إنشاء إشعار تسليم لهذا الطلب', 'Create a delivery notification for this order')}</Link></li>}
             <li>{L('الفواتير', 'Invoices')}: {o.invoices.length === 0 ? '—' : o.invoices.map((i) => i.invoiceNumber).join(' · ')}</li>
             <li>{L('التجهيز', 'Fulfilment')}: {o.fulfillment ? `${o.fulfillment.documentNo} (${o.fulfillment.status})` : L('لم يبدأ بعد', 'Not started')}</li>
             {o.cancellation && <li>{L('طلب الإلغاء', 'Cancellation request')}: {o.cancellation.status} — {o.cancellation.reason}</li>}

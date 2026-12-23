@@ -1,44 +1,30 @@
-import Link from 'next/link';
-import { PageHeader, Card, EmptyState } from '@/components/ui';
 import { PERMISSIONS } from '@/lib/rbac';
-import { AppError } from '@/lib/errors';
-import { gatePage, isUuid, NotFoundCard } from '@/app/admin/_lib/gate';
-import { getDeliveryContext } from '@/modules/sales/delivery-notes';
-import { DeliveryNoteForm } from '../../_components/DeliveryNoteForm';
-import '../../../css/operations.css';
+import { gatePage, isUuid } from '@/app/admin/_lib/gate';
+import { getCurrentUser } from '@/lib/session';
+import { getOrderRemaining } from '@/modules/sales/delivery-notes';
+import { DeliveryNoteDraftForm } from '../../_components/DeliveryNoteDraftForm';
+import '../../../css/quotations.css';
 
 export const dynamic = 'force-dynamic';
 
+/** New delivery notification. With ?orderId the remaining quantities of that issued sales order are pre-filled. */
 export default async function NewDeliveryNote({ searchParams }: { searchParams: Promise<{ orderId?: string }> }) {
-  const sp = await searchParams;
   const g = await gatePage(PERMISSIONS.DELIVERY_NOTE_MANAGE, '/admin/sales/delivery-notes/new');
   if (!g.ok) return g.node;
-  const { L, locale } = g;
-  const orderId = sp.orderId ?? '';
-  if (!isUuid(orderId)) return <NotFoundCard message={L('حدّد الطلب أولاً من صفحة الفاتورة.', 'Choose the order first from the invoice page.')} />;
-  let ctx;
-  try {
-    ctx = await getDeliveryContext(orderId);
-  } catch (e) {
-    if (e instanceof AppError && e.code === 'NOT_FOUND') return <NotFoundCard message={L('لا يوجد طلب بهذا المعرّف.', 'No order with this identifier.')} />;
-    throw e;
-  }
+  const sp = await searchParams;
+  const orderId = sp.orderId && isUuid(sp.orderId) ? sp.orderId : null;
+  const user = await getCurrentUser();
+  const data = orderId && user ? await getOrderRemaining(user, orderId) : null;
   return (
-    <div className="ops">
-      <PageHeader
-        title={`${L('إشعار تسليم جديد', 'New delivery note')} · ${ctx.order.orderNumber}`}
-        subtitle={L('الكميات لا تتجاوز ما هو مفوتر وغير مسلَّم بعد.', 'Quantities cannot exceed what is invoiced and not yet dispatched.')}
-        actions={<Link className="btn" href="/admin/sales/delivery-notes">{L('العودة', 'Back')}</Link>}
+    <div className="qt-page">
+      <div className="qt-page-head"><h1 style={{ margin: 0 }}>{g.L('إشعار تسليم جديد', 'New delivery notification')}</h1></div>
+      <DeliveryNoteDraftForm
+        key={orderId ?? 'none'}
+        locale={g.locale}
+        mode="create"
+        order={data ? { id: data.order.id, orderNumber: data.order.orderNumber, eligible: data.order.eligible, salesChannel: data.order.salesChannel, customerName: data.order.customerName, customerPhone: data.order.customerPhone, invoiceNumber: data.order.invoiceNumber } : null}
+        remaining={data ? data.lines : []}
       />
-      {!ctx.invoice || ctx.lines.length === 0 ? (
-        <EmptyState>{L('لا توجد فاتورة صادرة لهذا الطلب بعد.', 'This order has no issued invoice yet.')}</EmptyState>
-      ) : ctx.order.status === 'CANCELLED' ? (
-        <EmptyState>{L('الطلب ملغى ولا يمكن تسليمه.', 'This order is cancelled and cannot be dispatched.')}</EmptyState>
-      ) : (
-        <Card title={`${L('الفاتورة', 'Invoice')} ${ctx.invoice.invoiceNumber}`}>
-          <DeliveryNoteForm orderId={ctx.order.id} lines={ctx.lines} locale={locale} />
-        </Card>
-      )}
     </div>
   );
 }

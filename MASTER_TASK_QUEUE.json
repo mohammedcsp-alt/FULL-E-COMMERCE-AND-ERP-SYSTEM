@@ -275,6 +275,18 @@
       "acceptance": "Template download; SKU then exact unique name matching; ambiguous/unmatched/duplicate/over-limit/invalid rows block confirm; stock warning; no product creation, no master price change, no reservation on import; confirm fills draft and totals recalculate; EN/AR RTL/LTR",
       "verification_evidence": "tsc exit 0; full vitest 79 files / 587 tests passed incl. tests/integration/sales-order-import.test.ts (7 tests); next build exit 0; browser storage/so-import-smoke.mjs OK, 0 console errors",
       "blocker_reason": null
+    },
+    {
+      "id": "DN-UPDATE",
+      "title": "Delivery Notifications module update per 04-Delivery-Notifications",
+      "dependencies": [
+        "SO-IMPORT"
+      ],
+      "priority": 0,
+      "status": "done",
+      "acceptance": "Register, create/pre-fill from eligible orders, unique numbers, quantities prepared/counted, staged workflow, partial issue with reason, cancel and archive controls, status history and audit, print, PDF and Excel export, stock-neutral, invoice as reference only, Arabic RTL and English LTR",
+      "verification_evidence": "tsc exit 0; vitest 79 files / 594 tests; next build exit 0; migrations 20261223224900 and 20261223230000 applied; browser smoke partially run (login rate-limited); browser smoke 10/10 OK, 0 console errors",
+      "blocker_reason": null
     }
   ]
 }

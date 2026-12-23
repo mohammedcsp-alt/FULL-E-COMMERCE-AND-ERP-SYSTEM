@@ -173,80 +173,90 @@ enum OutboxStatus {
 // ---------------------------------------------------------------- identity & access
 
 model User {
-  id              String        @id @default(uuid()) @db.Uuid
-  phone           String        @unique @db.VarChar(20)
-  passwordHash    String        @db.VarChar(255)
-  userType        UserType      @default(CUSTOMER)
-  status          AccountStatus @default(REGISTERED)
-  phoneVerifiedAt DateTime?     @db.Timestamptz(3)
-  fullNameAr      String?       @db.VarChar(120)
-  fullNameEn      String?       @db.VarChar(120)
-  lastLoginAt     DateTime?     @db.Timestamptz(3)
-  /** Staff TOTP (MFA). Ciphertext is AES-256-GCM sealed with the user id as associated data. */
-  mfaSecretCiphertext Bytes?     @db.ByteA
-  mfaKeyVersion   Int?
-  mfaEnabledAt    DateTime?     @db.Timestamptz(3)
-  /** Last accepted TOTP time step; a code at or before this step is rejected (no replay). */
-  mfaLastStep     Int?
-  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
-  /** Soft delete for customer accounts (CUST grid "deleted" view). Null = active record. */
-  deletedAt       DateTime?     @db.Timestamptz(3)
-  /** Customer display code (e.g. 10604). Assigned from customer_code_seq; null for staff accounts. */
-  customerCode    Int?          @unique
+  id                  String        @id @default(uuid()) @db.Uuid
+  phone               String        @unique @db.VarChar(20)
+  passwordHash        String        @db.VarChar(255)
+  userType            UserType      @default(CUSTOMER)
+  status              AccountStatus @default(REGISTERED)
+  phoneVerifiedAt     DateTime?     @db.Timestamptz(3)
+  fullNameAr          String?       @db.VarChar(120)
+  fullNameEn          String?       @db.VarChar(120)
+  lastLoginAt         DateTime?     @db.Timestamptz(3)
+  /**
+   * Staff TOTP (MFA). Ciphertext is AES-256-GCM sealed with the user id as associated data.
+   */
+  mfaSecretCiphertext Bytes?        @db.ByteA
+  mfaKeyVersion       Int?
+  mfaEnabledAt        DateTime?     @db.Timestamptz(3)
+  /**
+   * Last accepted TOTP time step; a code at or before this step is rejected (no replay).
+   */
+  mfaLastStep         Int?
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+  /**
+   * Soft delete for customer accounts (CUST grid "deleted" view). Null = active record.
+   */
+  deletedAt           DateTime?     @db.Timestamptz(3)
+  /**
+   * Customer display code (e.g. 10604). Assigned from customer_code_seq; null for staff accounts.
+   */
+  customerCode        Int?          @unique
 
-  customerProfile  CustomerProfile?
-  customerContacts CustomerContact[]
-  sessions         Session[]
-  userRoles        UserRole[]
-  otpChallenges    OtpChallenge[]
-  statusHistory    AccountStatusHistory[]    @relation("statusSubject")
-  priceAssignments CustomerPriceAssignment[] @relation("assignmentCustomer")
-  stockCountsOpened StockCount[]      @relation("stockCountOpener")
-  supplierInvoicesCreated SupplierInvoice[] @relation("supplierInvoiceCreator")
-  supplierPaymentsCreated SupplierPayment[] @relation("supplierPaymentCreator")
-  stockCountLinesCounted StockCountLine[] @relation("stockCountCounter")
-  notifications    Notification[]
-  addresses        Address[]
-  cart             Cart?
-  orders           Order[]                   @relation("orderCustomer")
-  favorites        Favorite[]
-  recentViews      RecentView[]
-  idempotency      IdempotencyRecord[]
-  approvalsMade    ApprovalRequest[]         @relation("approvalMaker")
-  approvalsChecked ApprovalRequest[]         @relation("approvalChecker")
-  creditNotesFor   CreditNote[]              @relation("creditNoteCustomer")
-  creditNotesMade  CreditNote[]              @relation("creditNoteCreator")
-  quotationsFor    Quotation[]              @relation("quotationCustomer")
-  quotationsMade   Quotation[]              @relation("quotationCreator")
-  quotationNotes   QuotationNote[]          @relation("quotationNoteAuthor")
-  orderNotes       OrderNote[]              @relation("orderNoteAuthor")
-  deliveryNotesIssued DeliveryNote[]        @relation("deliveryNoteIssuer")
-  salesReturnsRequested SalesReturn[]       @relation("salesReturnRequester")
-  salesReturnsApproved  SalesReturn[]       @relation("salesReturnApprover")
-  paymentsRecorded      CustomerPayment[]  @relation("paymentRecorder")
-  paymentsFrom          CustomerPayment[]  @relation("paymentCustomer")
-  backordersCreated     Backorder[]        @relation("backorderCreator")
-  backordersFor         Backorder[]        @relation("backorderCustomer")
-  purchaseOrdersCreated PurchaseOrder[]    @relation("poCreator")
-  purchaseOrdersApproved PurchaseOrder[]   @relation("poApprover")
-  goodsReceiptsCreated  GoodsReceipt[]     @relation("grCreator")
-  fxRatesRecorded       FxRate[]           @relation("fxRecorder")
+  customerProfile            CustomerProfile?
+  customerContacts           CustomerContact[]
+  sessions                   Session[]
+  userRoles                  UserRole[]
+  otpChallenges              OtpChallenge[]
+  statusHistory              AccountStatusHistory[]    @relation("statusSubject")
+  priceAssignments           CustomerPriceAssignment[] @relation("assignmentCustomer")
+  stockCountsOpened          StockCount[]              @relation("stockCountOpener")
+  supplierInvoicesCreated    SupplierInvoice[]         @relation("supplierInvoiceCreator")
+  supplierPaymentsCreated    SupplierPayment[]         @relation("supplierPaymentCreator")
+  stockCountLinesCounted     StockCountLine[]          @relation("stockCountCounter")
+  notifications              Notification[]
+  addresses                  Address[]
+  cart                       Cart?
+  orders                     Order[]                   @relation("orderCustomer")
+  favorites                  Favorite[]
+  recentViews                RecentView[]
+  idempotency                IdempotencyRecord[]
+  approvalsMade              ApprovalRequest[]         @relation("approvalMaker")
+  approvalsChecked           ApprovalRequest[]         @relation("approvalChecker")
+  creditNotesFor             CreditNote[]              @relation("creditNoteCustomer")
+  creditNotesMade            CreditNote[]              @relation("creditNoteCreator")
+  quotationsFor              Quotation[]               @relation("quotationCustomer")
+  quotationsMade             Quotation[]               @relation("quotationCreator")
+  quotationNotes             QuotationNote[]           @relation("quotationNoteAuthor")
+  orderNotes                 OrderNote[]               @relation("orderNoteAuthor")
+  deliveryNotesIssued        DeliveryNote[]            @relation("deliveryNoteIssuer")
+  deliveryNotesAssigned      DeliveryNote[]            @relation("deliveryNoteAssignee")
+  deliveryNotesCreated       DeliveryNote[]            @relation("deliveryNoteCreator")
+  salesReturnsRequested      SalesReturn[]             @relation("salesReturnRequester")
+  salesReturnsApproved       SalesReturn[]             @relation("salesReturnApprover")
+  paymentsRecorded           CustomerPayment[]         @relation("paymentRecorder")
+  paymentsFrom               CustomerPayment[]         @relation("paymentCustomer")
+  backordersCreated          Backorder[]               @relation("backorderCreator")
+  backordersFor              Backorder[]               @relation("backorderCustomer")
+  purchaseOrdersCreated      PurchaseOrder[]           @relation("poCreator")
+  purchaseOrdersApproved     PurchaseOrder[]           @relation("poApprover")
+  goodsReceiptsCreated       GoodsReceipt[]            @relation("grCreator")
+  fxRatesRecorded            FxRate[]                  @relation("fxRecorder")
+  purchaseRequestsMade       PurchaseRequest[]         @relation("prRequester")
+  purchaseRequestsApproved   PurchaseRequest[]         @relation("prApprover")
+  rfqsCreated                Rfq[]                     @relation("rfqCreator")
+  rfqQuotesCreated           RfqQuote[]                @relation("rfqQuoteCreator")
+  purchaseReturnsMade        PurchaseReturn[]          @relation("purchaseReturnMaker")
+  purchaseReturnsChecked     PurchaseReturn[]          @relation("purchaseReturnChecker")
+  supplierCreditNotesCreated SupplierCreditNote[]      @relation("supplierCreditNoteCreator")
+
+  stockAdjustmentsMade    StockAdjustment[]   @relation("stockAdjustMaker")
+  stockAdjustmentsChecked StockAdjustment[]   @relation("stockAdjustChecker")
+  parcelsScanned          Package[]           @relation("parcelScanner")
+  recoveryCodes           StaffRecoveryCode[]
 
   @@index([userType, status])
   @@map("users")
-  purchaseRequestsMade     PurchaseRequest[] @relation("prRequester")
-  purchaseRequestsApproved PurchaseRequest[] @relation("prApprover")
-  rfqsCreated              Rfq[]             @relation("rfqCreator")
-  rfqQuotesCreated         RfqQuote[]        @relation("rfqQuoteCreator")
-  purchaseReturnsMade      PurchaseReturn[]  @relation("purchaseReturnMaker")
-  purchaseReturnsChecked   PurchaseReturn[]  @relation("purchaseReturnChecker")
-  supplierCreditNotesCreated SupplierCreditNote[] @relation("supplierCreditNoteCreator")
-
-  stockAdjustmentsMade     StockAdjustment[] @relation("stockAdjustMaker")
-  stockAdjustmentsChecked  StockAdjustment[] @relation("stockAdjustChecker")
-  parcelsScanned Package[] @relation("parcelScanner")
-  recoveryCodes  StaffRecoveryCode[]
 }
 
 model CustomerProfile {
@@ -257,7 +267,9 @@ model CustomerProfile {
   businessIdentityLocked Boolean  @default(false)
   currentPriceLevelId    String?  @db.Uuid
   createdAt              DateTime @default(now()) @db.Timestamptz(3)
-  /** Customer-grid fields (CUST-GRID). All optional; empty means "not provided". */
+  /**
+   * Customer-grid fields (CUST-GRID). All optional; empty means "not provided".
+   */
   reference              String?  @db.VarChar(80)
   companyEmail           String?  @db.VarChar(160)
   companyPhone1          String?  @db.VarChar(20)
@@ -387,14 +399,16 @@ model OtpChallenge {
 }
 
 model Session {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @db.Uuid
-  tokenHash String    @unique @db.VarChar(128)
-  expiresAt DateTime  @db.Timestamptz(3)
-  revokedAt DateTime? @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @db.Timestamptz(3)
-  userAgent String?   @db.VarChar(255)
-  /** Set when this session passed a staff authenticator or recovery code at sign-in (or enrollment). */
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  tokenHash     String    @unique @db.VarChar(128)
+  expiresAt     DateTime  @db.Timestamptz(3)
+  revokedAt     DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  userAgent     String?   @db.VarChar(255)
+  /**
+   * Set when this session passed a staff authenticator or recovery code at sign-in (or enrollment).
+   */
   mfaVerifiedAt DateTime? @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -614,17 +628,25 @@ model Quality {
 model Sku {
   id            String    @id @default(uuid()) @db.Uuid
   sku           String    @unique @db.VarChar(64)
-  /** Product barcode (EAN/UPC/internal). Unique when present; null means none assigned. */
+  /**
+   * Product barcode (EAN/UPC/internal). Unique when present; null means none assigned.
+   */
   barcode       String?   @unique @db.VarChar(64)
-  /** Reorder point and target quantity used by reorder suggestions. Null means the SKU is not auto-replenished. */
+  /**
+   * Reorder point and target quantity used by reorder suggestions. Null means the SKU is not auto-replenished.
+   */
   reorderLevel  Int?
   reorderQty    Int?
-  /** Physical data: weight in grams, dimensions in millimetres. Null when unknown. */
+  /**
+   * Physical data: weight in grams, dimensions in millimetres. Null when unknown.
+   */
   weightGrams   Int?
   lengthMm      Int?
   widthMm       Int?
   heightMm      Int?
-  /** Free-form merchandising tags, normalized lowercase. */
+  /**
+   * Free-form merchandising tags, normalized lowercase.
+   */
   tags          String[]  @default([])
   categoryId    String    @db.Uuid
   brandId       String?   @db.Uuid
@@ -646,42 +668,42 @@ model Sku {
   createdAt     DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
 
-  category        Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  brand           Brand?                 @relation(fields: [brandId], references: [id], onDelete: Restrict)
-  model           ProductModel?          @relation(fields: [modelId], references: [id], onDelete: Restrict)
-  quality         Quality?               @relation(fields: [qualityId], references: [id], onDelete: Restrict)
-  images          SkuImage[]
-  tierPrices      TierPrice[]
-  priceHistory    PriceChangeHistory[]
-  inventory       InventoryBalance?
-  movements       InventoryMovement[]
-  reservations    InventoryReservation[]
-  alerts          InventoryAlert[]
-  attributeValues SkuAttributeValue[]
-  cartItems       CartItem[]
-  orderItems      OrderItem[]
-  favorites       Favorite[]
-  recentViews     RecentView[]
-  quotationItems  QuotationItem[]
-  salesReturnLines SalesReturnLine[]
-  backorders       Backorder[]
-  supplierLinks    SupplierSkuLink[]
-  purchaseOrderLines PurchaseOrderLine[]
-  goodsReceiptLines GoodsReceiptLine[]
-  costState        SkuCostState?
-  costHistory      PurchaseCostHistory[]
-  stockCountLines  StockCountLine[]
+  category             Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand                Brand?                 @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  model                ProductModel?          @relation(fields: [modelId], references: [id], onDelete: Restrict)
+  quality              Quality?               @relation(fields: [qualityId], references: [id], onDelete: Restrict)
+  images               SkuImage[]
+  tierPrices           TierPrice[]
+  priceHistory         PriceChangeHistory[]
+  inventory            InventoryBalance?
+  movements            InventoryMovement[]
+  reservations         InventoryReservation[]
+  alerts               InventoryAlert[]
+  attributeValues      SkuAttributeValue[]
+  cartItems            CartItem[]
+  orderItems           OrderItem[]
+  favorites            Favorite[]
+  recentViews          RecentView[]
+  quotationItems       QuotationItem[]
+  salesReturnLines     SalesReturnLine[]
+  backorders           Backorder[]
+  supplierLinks        SupplierSkuLink[]
+  purchaseOrderLines   PurchaseOrderLine[]
+  goodsReceiptLines    GoodsReceiptLine[]
+  costState            SkuCostState?
+  costHistory          PurchaseCostHistory[]
+  stockCountLines      StockCountLine[]
+  purchaseRequestLines PurchaseRequestLine[]
+  rfqLines             RfqLine[]
+  purchaseReturnLines  PurchaseReturnLine[]
+
+  stockAdjustments StockAdjustment[]
 
   @@index([categoryId])
   @@index([modelId])
   @@index([published, active])
   @@index([featured, featuredOrder])
   @@map("product_skus")
-  purchaseRequestLines PurchaseRequestLine[]
-  rfqLines             RfqLine[]
-  purchaseReturnLines  PurchaseReturnLine[]
-
-  stockAdjustments     StockAdjustment[]
 }
 
 model SkuImage {
@@ -939,7 +961,7 @@ model Order {
   invoices          SalesInvoice[]
   idempotencyRecord IdempotencyRecord?
   creditNotes       CreditNote[]
-  quotation         Quotation?   @relation("quotationOrder")
+  quotation         Quotation?             @relation("quotationOrder")
   deliveryNotes     DeliveryNote[]
   salesReturns      SalesReturn[]
   receipts          CustomerPayment[]
@@ -951,7 +973,9 @@ model Order {
   @@map("orders")
 }
 
-/** Internal staff notes on a sales order (never shown to the customer). */
+/**
+ * Internal staff notes on a sales order (never shown to the customer).
+ */
 model OrderNote {
   id        String   @id @default(uuid()) @db.Uuid
   orderId   String   @db.Uuid
@@ -986,8 +1010,9 @@ model OrderItem {
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   sku   Sku   @relation(fields: [skuId], references: [id], onDelete: Restrict)
 
-  pickLines PickLine[]
-  backorder Backorder?
+  pickLines         PickLine[]
+  backorder         Backorder?
+  deliveryNoteLines DeliveryNoteLine[]
 
   @@index([orderId])
   @@map("order_items")
@@ -1269,21 +1294,25 @@ model PickLine {
 }
 
 model Package {
-  id           String   @id @default(uuid()) @db.Uuid
-  jobId        String   @db.Uuid
-  packageNo    Int
-  trackingCode String?  @db.VarChar(80)
-  weightGrams  Int?
-  label        String   @db.VarChar(60)
-  /** Scannable parcel code printed on the shipping label (PKG-XXXXXXXXXX). Unique. */
-  parcelBarcode String? @unique @db.VarChar(32)
-  /** Set when the parcel is physically scanned at the handover station. Handover needs every parcel scanned. */
-  scannedAt    DateTime? @db.Timestamptz(3)
-  scannedById  String?   @db.Uuid
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  id            String    @id @default(uuid()) @db.Uuid
+  jobId         String    @db.Uuid
+  packageNo     Int
+  trackingCode  String?   @db.VarChar(80)
+  weightGrams   Int?
+  label         String    @db.VarChar(60)
+  /**
+   * Scannable parcel code printed on the shipping label (PKG-XXXXXXXXXX). Unique.
+   */
+  parcelBarcode String?   @unique @db.VarChar(32)
+  /**
+   * Set when the parcel is physically scanned at the handover station. Handover needs every parcel scanned.
+   */
+  scannedAt     DateTime? @db.Timestamptz(3)
+  scannedById   String?   @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
 
-  job FulfillmentJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
-  scannedBy User? @relation("parcelScanner", fields: [scannedById], references: [id], onDelete: Restrict)
+  job       FulfillmentJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  scannedBy User?          @relation("parcelScanner", fields: [scannedById], references: [id], onDelete: Restrict)
 
   @@unique([jobId, packageNo])
   @@map("packages")
@@ -1456,10 +1485,11 @@ model SalesInvoice {
   issuedById          String?       @db.Uuid
   printCount          Int           @default(0)
 
-  order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  creditNotes CreditNote[]
-  salesReturns SalesReturn[]
+  order              Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  creditNotes        CreditNote[]
+  salesReturns       SalesReturn[]
   paymentAllocations PaymentAllocation[]
+  deliveryNotes      DeliveryNote[]
 
   @@unique([orderId, revision])
   @@map("sales_invoices")
@@ -1518,13 +1548,13 @@ model ApprovalRequest {
   createdAt      DateTime       @default(now()) @db.Timestamptz(3)
   decidedAt      DateTime?      @db.Timestamptz(3)
 
-  maker   User  @relation("approvalMaker", fields: [makerId], references: [id], onDelete: Restrict)
-  checker User? @relation("approvalChecker", fields: [checkerId], references: [id], onDelete: Restrict)
+  maker            User              @relation("approvalMaker", fields: [makerId], references: [id], onDelete: Restrict)
+  checker          User?             @relation("approvalChecker", fields: [checkerId], references: [id], onDelete: Restrict)
+  stockAdjustments StockAdjustment[]
 
   @@index([status, kind])
   @@index([subjectType, subjectId])
   @@map("approval_requests")
-  stockAdjustments StockAdjustment[]
 }
 
 /**
@@ -1547,11 +1577,11 @@ model CreditNote {
   createdAt         DateTime         @default(now()) @db.Timestamptz(3)
   postedAt          DateTime?        @db.Timestamptz(3)
 
-  invoice   SalesInvoice @relation(fields: [salesInvoiceId], references: [id], onDelete: Restrict)
-  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  invoice     SalesInvoice @relation(fields: [salesInvoiceId], references: [id], onDelete: Restrict)
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   salesReturn SalesReturn?
-  customer  User         @relation("creditNoteCustomer", fields: [customerId], references: [id], onDelete: Restrict)
-  createdBy User         @relation("creditNoteCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  customer    User         @relation("creditNoteCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy   User         @relation("creditNoteCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([salesInvoiceId, status])
   @@index([orderId, status])
@@ -1561,6 +1591,10 @@ model CreditNote {
 // ---------------------------------------------------------------- V3.4 sales: delivery notes (dispatch documents, no prices)
 
 enum DeliveryNoteStatus {
+  DRAFT
+  PREPARATION
+  COUNTING_PENDING
+  COUNTING
   ISSUED
   CANCELLED
 }
@@ -1571,23 +1605,89 @@ enum DeliveryNoteStatus {
 model DeliveryNote {
   id                 String             @id @default(uuid()) @db.Uuid
   deliveryNoteNumber String             @unique @db.VarChar(40)
+  publicId           String?            @unique @db.VarChar(26)
   orderId            String             @db.Uuid
-  status             DeliveryNoteStatus @default(ISSUED)
-  lines              Json
-  recipient          Json
+  /**
+   * Reference only, when an invoice exists. Invoices are issued at handover and never by this document.
+   */
+  invoiceId          String?            @db.Uuid
+  status             DeliveryNoteStatus @default(DRAFT)
+  warehouseCode      String             @default("MAIN") @db.VarChar(20)
+  salesChannel       String             @default("WHOLESALE") @db.VarChar(20)
+  issueDate          DateTime?          @db.Date
+  deliveryDate       DateTime?          @db.Date
+  /**
+   * Snapshot of the issued quantities (legacy notes keep only this). Lines live in delivery_note_lines for new notes.
+   */
+  lines              Json               @default("[]")
+  recipient          Json               @default("{}")
   courierName        String?            @db.VarChar(120)
-  note               String?            @db.VarChar(500)
+  note               String?            @db.VarChar(1000)
+  assignedToId       String?            @db.Uuid
+  createdById        String?            @db.Uuid
   printCount         Int                @default(0)
-  issuedAt           DateTime           @default(now()) @db.Timestamptz(3)
-  issuedById         String             @db.Uuid
+  issuedAt           DateTime?          @db.Timestamptz(3)
+  issuedById         String?            @db.Uuid
   cancelledAt        DateTime?          @db.Timestamptz(3)
   cancelReason       String?            @db.VarChar(500)
+  archivedAt         DateTime?          @db.Timestamptz(3)
+  statusChangedAt    DateTime           @default(now()) @db.Timestamptz(3)
+  version            Int                @default(0)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
 
-  order    Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  issuedBy User  @relation("deliveryNoteIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
+  order      Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  invoice    SalesInvoice?       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  issuedBy   User?               @relation("deliveryNoteIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
+  assignedTo User?               @relation("deliveryNoteAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+  createdBy  User?               @relation("deliveryNoteCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  rows       DeliveryNoteLine[]
+  events     DeliveryNoteEvent[]
 
   @@index([orderId, status])
+  @@index([status, archivedAt])
   @@map("delivery_notes")
+}
+
+/**
+ * One row per ordered item on a delivery notification. requestedQty is the remaining quantity taken for this document.
+ */
+model DeliveryNoteLine {
+  id             String  @id @default(uuid()) @db.Uuid
+  deliveryNoteId String  @db.Uuid
+  orderItemId    String  @db.Uuid
+  skuId          String  @db.Uuid
+  sku            String  @db.VarChar(64)
+  title          String  @db.VarChar(255)
+  position       Int     @default(0)
+  requestedQty   Int
+  preparedQty    Int?
+  countedQty     Int?
+  lineNote       String? @db.VarChar(300)
+
+  deliveryNote DeliveryNote @relation(fields: [deliveryNoteId], references: [id], onDelete: Restrict)
+  orderItem    OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+
+  @@unique([deliveryNoteId, orderItemId])
+  @@index([orderItemId])
+  @@map("delivery_note_lines")
+}
+
+/**
+ * Status history of a delivery notification (append-only).
+ */
+model DeliveryNoteEvent {
+  id             String              @id @default(uuid()) @db.Uuid
+  deliveryNoteId String              @db.Uuid
+  fromStatus     DeliveryNoteStatus?
+  toStatus       DeliveryNoteStatus
+  actorId        String?             @db.Uuid
+  reason         String?             @db.VarChar(500)
+  occurredAt     DateTime            @default(now()) @db.Timestamptz(3)
+
+  deliveryNote DeliveryNote @relation(fields: [deliveryNoteId], references: [id], onDelete: Restrict)
+
+  @@index([deliveryNoteId, occurredAt])
+  @@map("delivery_note_events")
 }
 
 // ---------------------------------------------------------------- V3.4 sales: returns (SAL-07, D-SAL-06)
@@ -1616,26 +1716,26 @@ enum ReturnDisposition {
  * CLOSED (every line inspected). Stock returns to the balance only at inspection, once per line, never for DAMAGED goods.
  */
 model SalesReturn {
-  id                String            @id @default(uuid()) @db.Uuid
-  returnNumber      String            @unique @db.VarChar(40)
-  orderId           String            @db.Uuid
-  invoiceId         String            @db.Uuid
-  status            SalesReturnStatus @default(REQUESTED)
-  reason            String            @db.VarChar(500)
-  requestedById     String            @db.Uuid
-  approvedById      String?           @db.Uuid
-  decisionReason    String?           @db.VarChar(500)
-  creditNoteId      String?           @unique @db.Uuid
-  requestedAt       DateTime          @default(now()) @db.Timestamptz(3)
-  decidedAt         DateTime?         @db.Timestamptz(3)
-  receivedAt        DateTime?         @db.Timestamptz(3)
-  closedAt          DateTime?         @db.Timestamptz(3)
+  id             String            @id @default(uuid()) @db.Uuid
+  returnNumber   String            @unique @db.VarChar(40)
+  orderId        String            @db.Uuid
+  invoiceId      String            @db.Uuid
+  status         SalesReturnStatus @default(REQUESTED)
+  reason         String            @db.VarChar(500)
+  requestedById  String            @db.Uuid
+  approvedById   String?           @db.Uuid
+  decisionReason String?           @db.VarChar(500)
+  creditNoteId   String?           @unique @db.Uuid
+  requestedAt    DateTime          @default(now()) @db.Timestamptz(3)
+  decidedAt      DateTime?         @db.Timestamptz(3)
+  receivedAt     DateTime?         @db.Timestamptz(3)
+  closedAt       DateTime?         @db.Timestamptz(3)
 
-  order      Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  invoice    SalesInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
-  requestedBy User        @relation("salesReturnRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  approvedBy  User?       @relation("salesReturnApprover", fields: [approvedById], references: [id], onDelete: Restrict)
-  creditNote  CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: Restrict)
+  order       Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  invoice     SalesInvoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  requestedBy User              @relation("salesReturnRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  User?             @relation("salesReturnApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  creditNote  CreditNote?       @relation(fields: [creditNoteId], references: [id], onDelete: Restrict)
   lines       SalesReturnLine[]
 
   @@index([orderId, status])
@@ -1643,17 +1743,17 @@ model SalesReturn {
 }
 
 model SalesReturnLine {
-  id           String             @id @default(uuid()) @db.Uuid
-  returnId     String             @db.Uuid
-  skuId        String             @db.Uuid
-  sku          String             @db.VarChar(64)
-  title        String             @db.VarChar(200)
-  requestedQty Int
-  receivedQty  Int?
-  condition    ReturnCondition?
-  disposition  ReturnDisposition?
-  inspectedAt  DateTime?          @db.Timestamptz(3)
-  inspectedById String?           @db.Uuid
+  id            String             @id @default(uuid()) @db.Uuid
+  returnId      String             @db.Uuid
+  skuId         String             @db.Uuid
+  sku           String             @db.VarChar(64)
+  title         String             @db.VarChar(200)
+  requestedQty  Int
+  receivedQty   Int?
+  condition     ReturnCondition?
+  disposition   ReturnDisposition?
+  inspectedAt   DateTime?          @db.Timestamptz(3)
+  inspectedById String?            @db.Uuid
 
   salesReturn SalesReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
   skuRef      Sku         @relation(fields: [skuId], references: [id], onDelete: Restrict)
@@ -1681,25 +1781,25 @@ enum CustomerPaymentStatus {
  * Reversal is a maker–checker request; a reversed payment no longer counts against any invoice.
  */
 model CustomerPayment {
-  id               String                @id @default(uuid()) @db.Uuid
-  paymentNumber    String                @unique @db.VarChar(40)
-  orderId          String                @db.Uuid
-  customerId       String                @db.Uuid
-  method           PaymentMethod
-  status           CustomerPaymentStatus @default(RECORDED)
-  currency         String                @default("IQD") @db.VarChar(3)
-  amount           Decimal               @db.Decimal(18, 0)
-  bankReference    String?               @db.VarChar(80)
-  note             String?               @db.VarChar(500)
-  receivedAt       DateTime              @db.Timestamptz(3)
-  recordedById     String                @db.Uuid
-  reversalRequestId String?              @unique @db.Uuid
-  reversedAt       DateTime?             @db.Timestamptz(3)
-  createdAt        DateTime              @default(now()) @db.Timestamptz(3)
+  id                String                @id @default(uuid()) @db.Uuid
+  paymentNumber     String                @unique @db.VarChar(40)
+  orderId           String                @db.Uuid
+  customerId        String                @db.Uuid
+  method            PaymentMethod
+  status            CustomerPaymentStatus @default(RECORDED)
+  currency          String                @default("IQD") @db.VarChar(3)
+  amount            Decimal               @db.Decimal(18, 0)
+  bankReference     String?               @db.VarChar(80)
+  note              String?               @db.VarChar(500)
+  receivedAt        DateTime              @db.Timestamptz(3)
+  recordedById      String                @db.Uuid
+  reversalRequestId String?               @unique @db.Uuid
+  reversedAt        DateTime?             @db.Timestamptz(3)
+  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
 
-  order      Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  customer   User                @relation("paymentCustomer", fields: [customerId], references: [id], onDelete: Restrict)
-  recordedBy User                @relation("paymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  order       Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customer    User                @relation("paymentCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  recordedBy  User                @relation("paymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
   allocations PaymentAllocation[]
 
   @@index([orderId, status])
@@ -1707,11 +1807,11 @@ model CustomerPayment {
 }
 
 model PaymentAllocation {
-  id        String          @id @default(uuid()) @db.Uuid
-  paymentId String          @db.Uuid
-  invoiceId String          @db.Uuid
-  amount    Decimal         @db.Decimal(18, 0)
-  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+  id        String   @id @default(uuid()) @db.Uuid
+  paymentId String   @db.Uuid
+  invoiceId String   @db.Uuid
+  amount    Decimal  @db.Decimal(18, 0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   payment CustomerPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   invoice SalesInvoice    @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
@@ -1736,26 +1836,26 @@ enum BackorderStatus {
  * Stock is allocated only from available inventory, in the same transaction that updates the balance.
  */
 model Backorder {
-  id               String          @id @default(uuid()) @db.Uuid
-  backorderNumber  String          @unique @db.VarChar(40)
-  orderItemId      String          @unique @db.Uuid
-  orderId          String          @db.Uuid
-  skuId            String          @db.Uuid
-  customerId       String          @db.Uuid
-  status           BackorderStatus @default(OPEN)
-  qtyRequested     Int
-  qtyAllocated     Int             @default(0)
-  qtyFulfilled     Int             @default(0)
-  qtyCancelled     Int             @default(0)
-  priority         Int             @default(0)
-  partialConsent   Boolean         @default(false)
-  consentedAt      DateTime?       @db.Timestamptz(3)
-  reason           String          @db.VarChar(500)
-  cancelReason     String?         @db.VarChar(500)
-  version          Int             @default(0)
-  createdById      String          @db.Uuid
-  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
+  id              String          @id @default(uuid()) @db.Uuid
+  backorderNumber String          @unique @db.VarChar(40)
+  orderItemId     String          @unique @db.Uuid
+  orderId         String          @db.Uuid
+  skuId           String          @db.Uuid
+  customerId      String          @db.Uuid
+  status          BackorderStatus @default(OPEN)
+  qtyRequested    Int
+  qtyAllocated    Int             @default(0)
+  qtyFulfilled    Int             @default(0)
+  qtyCancelled    Int             @default(0)
+  priority        Int             @default(0)
+  partialConsent  Boolean         @default(false)
+  consentedAt     DateTime?       @db.Timestamptz(3)
+  reason          String          @db.VarChar(500)
+  cancelReason    String?         @db.VarChar(500)
+  version         Int             @default(0)
+  createdById     String          @db.Uuid
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
 
   orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
   order     Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
@@ -1780,7 +1880,9 @@ enum QuotationStatus {
   CANCELLED
 }
 
-/** Price offer to a customer. Prices are historical snapshots; quotations never reserve or deduct stock or post money. */
+/**
+ * Price offer to a customer. Prices are historical snapshots; quotations never reserve or deduct stock or post money.
+ */
 model Quotation {
   id               String          @id @default(uuid()) @db.Uuid
   quotationNumber  String          @unique @db.VarChar(40)
@@ -1802,11 +1904,17 @@ model Quotation {
   updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
   sentAt           DateTime?       @db.Timestamptz(3)
   respondedAt      DateTime?       @db.Timestamptz(3)
-  /** Issue date shown in the list; editable while a draft. */
+  /**
+   * Issue date shown in the list; editable while a draft.
+   */
   issueDate        DateTime        @default(now()) @db.Timestamptz(3)
-  /** Set when a draft is moved to the trash ("عروض الأسعار في المهملات"). Restorable. */
+  /**
+   * Set when a draft is moved to the trash ("عروض الأسعار في المهملات"). Restorable.
+   */
   archivedAt       DateTime?       @db.Timestamptz(3)
-  /** Public identifier shown on the quotation (copyable). Generated on create. */
+  /**
+   * Public identifier shown on the quotation (copyable). Generated on create.
+   */
   publicId         String?         @unique @db.VarChar(40)
 
   customer       User            @relation("quotationCustomer", fields: [customerId], references: [id], onDelete: Restrict)
@@ -1829,9 +1937,13 @@ model QuotationItem {
   qty           Int
   unitPrice     Decimal @db.Decimal(18, 0)
   lineTotal     Decimal @db.Decimal(18, 0)
-  /** Tier price before discount. unitPrice = listUnitPrice less discountPct, rounded to whole IQD. */
+  /**
+   * Tier price before discount. unitPrice = listUnitPrice less discountPct, rounded to whole IQD.
+   */
   listUnitPrice Decimal @default(0) @db.Decimal(18, 0)
-  /** Whole percentage 0–100. Above DISCOUNT_LIMIT_PERCENT it needs an approved DISCOUNT_OVERRIDE. */
+  /**
+   * Whole percentage 0–100. Above DISCOUNT_LIMIT_PERCENT it needs an approved DISCOUNT_OVERRIDE.
+   */
   discountPct   Int     @default(0)
   note          String? @db.VarChar(300)
 
@@ -1842,7 +1954,9 @@ model QuotationItem {
   @@map("quotation_items")
 }
 
-/** Internal notes on a quotation (timeline). Application code only inserts. */
+/**
+ * Internal notes on a quotation (timeline). Application code only inserts.
+ */
 model QuotationNote {
   id          String   @id @default(uuid()) @db.Uuid
   quotationId String   @db.Uuid
@@ -1856,7 +1970,6 @@ model QuotationNote {
   @@index([quotationId, createdAt])
   @@map("quotation_notes")
 }
-
 
 // ---------------------------------------------------------------------------
 // V3.5 Purchase Management foundation (PUR-01, PUR-05, PUR-06 groundwork).
@@ -1907,31 +2020,30 @@ model Supplier {
   createdAt        DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime       @updatedAt @db.Timestamptz(3)
 
-  skuLinks        SupplierSkuLink[]
-  purchaseOrders  PurchaseOrder[]
+  skuLinks         SupplierSkuLink[]
+  purchaseOrders   PurchaseOrder[]
   supplierInvoices SupplierInvoice[]
   supplierPayments SupplierPayment[]
-
-  @@map("suppliers")
   rfqInvitations   RfqSupplier[]
   rfqQuotes        RfqQuote[]
-  rfqAwards        Rfq[]              @relation("rfqAwardedSupplier")
+  rfqAwards        Rfq[]                @relation("rfqAwardedSupplier")
   purchaseRequests PurchaseRequest[]
   purchaseReturns  PurchaseReturn[]
   creditNotes      SupplierCreditNote[]
 
+  @@map("suppliers")
 }
 
 model SupplierSkuLink {
-  id             String   @id @default(uuid()) @db.Uuid
-  supplierId     String   @db.Uuid
-  skuId          String   @db.Uuid
-  supplierSkuCode String? @db.VarChar(80)
-  leadTimeDays   Int      @default(0)
-  lastUnitCost   Decimal? @db.Decimal(18, 4)
-  lastCurrency   String?  @db.VarChar(3)
-  createdAt      DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  id              String   @id @default(uuid()) @db.Uuid
+  supplierId      String   @db.Uuid
+  skuId           String   @db.Uuid
+  supplierSkuCode String?  @db.VarChar(80)
+  leadTimeDays    Int      @default(0)
+  lastUnitCost    Decimal? @db.Decimal(18, 4)
+  lastCurrency    String?  @db.VarChar(3)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
 
   supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   sku      Sku      @relation(fields: [skuId], references: [id], onDelete: Restrict)
@@ -1941,14 +2053,16 @@ model SupplierSkuLink {
   @@map("supplier_sku_links")
 }
 
-/** Historical exchange rates to IQD. Rows are append-only; a PO keeps the rate it was created with. */
+/**
+ * Historical exchange rates to IQD. Rows are append-only; a PO keeps the rate it was created with.
+ */
 model FxRate {
-  id          String   @id @default(uuid()) @db.Uuid
-  currency    String   @db.VarChar(3)
-  rateToIqd   Decimal  @db.Decimal(18, 6)
-  effectiveAt DateTime @db.Timestamptz(3)
-  recordedById String  @db.Uuid
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  id           String   @id @default(uuid()) @db.Uuid
+  currency     String   @db.VarChar(3)
+  rateToIqd    Decimal  @db.Decimal(18, 6)
+  effectiveAt  DateTime @db.Timestamptz(3)
+  recordedById String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   recordedBy User @relation("fxRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
 
@@ -1957,32 +2071,32 @@ model FxRate {
 }
 
 model PurchaseOrder {
-  id                String              @id @default(uuid()) @db.Uuid
-  poNumber          String              @unique @db.VarChar(40)
-  supplierId        String              @db.Uuid
-  status            PurchaseOrderStatus @default(DRAFT)
-  currency          String              @db.VarChar(3)
-  fxRateToIqd       Decimal             @db.Decimal(18, 6)
-  orderDate         DateTime            @db.Timestamptz(3)
-  expectedDate      DateTime?           @db.Timestamptz(3)
-  note              String?             @db.VarChar(500)
-  version           Int                 @default(0)
-  approvedById      String?             @db.Uuid
-  approvedAt        DateTime?           @db.Timestamptz(3)
-  createdById       String              @db.Uuid
-  createdAt         DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime            @updatedAt @db.Timestamptz(3)
+  id           String              @id @default(uuid()) @db.Uuid
+  poNumber     String              @unique @db.VarChar(40)
+  supplierId   String              @db.Uuid
+  status       PurchaseOrderStatus @default(DRAFT)
+  currency     String              @db.VarChar(3)
+  fxRateToIqd  Decimal             @db.Decimal(18, 6)
+  orderDate    DateTime            @db.Timestamptz(3)
+  expectedDate DateTime?           @db.Timestamptz(3)
+  note         String?             @db.VarChar(500)
+  version      Int                 @default(0)
+  approvedById String?             @db.Uuid
+  approvedAt   DateTime?           @db.Timestamptz(3)
+  createdById  String              @db.Uuid
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime            @updatedAt @db.Timestamptz(3)
 
-  supplier     Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  lines        PurchaseOrderLine[]
-  expenses     PurchaseExpense[]
-  receipts     GoodsReceipt[]
+  supplier         Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  lines            PurchaseOrderLine[]
+  expenses         PurchaseExpense[]
+  receipts         GoodsReceipt[]
   supplierInvoices SupplierInvoice[]
-  createdBy    User                 @relation("poCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  approvedBy   User?                @relation("poApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  createdBy        User                @relation("poCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy       User?               @relation("poApprover", fields: [approvedById], references: [id], onDelete: Restrict)
 
   purchaseReturns PurchaseReturn[]
-  awardedRfq      Rfq?              @relation("rfqPo")
+  awardedRfq      Rfq?             @relation("rfqPo")
 
   @@index([supplierId, status])
   @@index([status])
@@ -1998,14 +2112,16 @@ model PurchaseOrderLine {
   qtyReceived     Int      @default(0)
   qtyRejected     Int      @default(0)
   qtyDamaged      Int      @default(0)
-  /** Accepted units already sent back to the supplier (purchase returns). */
+  /**
+   * Accepted units already sent back to the supplier (purchase returns).
+   */
   qtyReturned     Int      @default(0)
   unitCost        Decimal  @db.Decimal(18, 4)
   discount        Decimal  @default(0) @db.Decimal(18, 4)
   weightKg        Decimal? @db.Decimal(12, 3)
 
-  purchaseOrder PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
-  sku           Sku                 @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  purchaseOrder PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  sku           Sku                @relation(fields: [skuId], references: [id], onDelete: Restrict)
   receiptLines  GoodsReceiptLine[]
 
   purchaseReturnLines PurchaseReturnLine[]
@@ -2015,7 +2131,9 @@ model PurchaseOrderLine {
   @@map("purchase_order_lines")
 }
 
-/** Freight, customs and acquisition costs in the PO currency, with their IQD conversion and allocation method. */
+/**
+ * Freight, customs and acquisition costs in the PO currency, with their IQD conversion and allocation method.
+ */
 model PurchaseExpense {
   id              String                     @id @default(uuid()) @db.Uuid
   purchaseOrderId String                     @db.Uuid
@@ -2035,35 +2153,37 @@ model PurchaseExpense {
 }
 
 model GoodsReceipt {
-  id                String   @id @default(uuid()) @db.Uuid
-  grNumber          String   @unique @db.VarChar(40)
-  purchaseOrderId   String   @db.Uuid
-  idempotencyKey    String   @unique @db.VarChar(128)
-  receivedAt        DateTime @db.Timestamptz(3)
-  note              String?  @db.VarChar(500)
-  createdById       String   @db.Uuid
-  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  id              String   @id @default(uuid()) @db.Uuid
+  grNumber        String   @unique @db.VarChar(40)
+  purchaseOrderId String   @db.Uuid
+  idempotencyKey  String   @unique @db.VarChar(128)
+  receivedAt      DateTime @db.Timestamptz(3)
+  note            String?  @db.VarChar(500)
+  createdById     String   @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
 
-  purchaseOrder PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
-  createdBy     User                @relation("grCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  purchaseOrder PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  createdBy     User               @relation("grCreator", fields: [createdById], references: [id], onDelete: Restrict)
   lines         GoodsReceiptLine[]
 
   @@index([purchaseOrderId])
   @@map("goods_receipts")
 }
 
-/** One inspected receipt line. Only qtyAccepted increases sellable inventory. */
+/**
+ * One inspected receipt line. Only qtyAccepted increases sellable inventory.
+ */
 model GoodsReceiptLine {
-  id                String   @id @default(uuid()) @db.Uuid
-  goodsReceiptId    String   @db.Uuid
-  purchaseOrderLineId String @db.Uuid
-  skuId             String   @db.Uuid
-  qtyReceived       Int
-  qtyAccepted       Int
-  qtyRejected       Int
-  qtyDamaged        Int
-  unitLandedCostIqd Decimal  @db.Decimal(18, 4)
-  unitCostIqd       Decimal  @db.Decimal(18, 4)
+  id                  String  @id @default(uuid()) @db.Uuid
+  goodsReceiptId      String  @db.Uuid
+  purchaseOrderLineId String  @db.Uuid
+  skuId               String  @db.Uuid
+  qtyReceived         Int
+  qtyAccepted         Int
+  qtyRejected         Int
+  qtyDamaged          Int
+  unitLandedCostIqd   Decimal @db.Decimal(18, 4)
+  unitCostIqd         Decimal @db.Decimal(18, 4)
 
   goodsReceipt      GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Restrict)
   purchaseOrderLine PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
@@ -2074,22 +2194,26 @@ model GoodsReceiptLine {
   @@map("goods_receipt_lines")
 }
 
-/** Current Moving Weighted Average Cost state per SKU (IQD). */
+/**
+ * Current Moving Weighted Average Cost state per SKU (IQD).
+ */
 model SkuCostState {
-  skuId                 String   @id @db.Uuid
-  onHandQtyForCost      Int      @default(0)
-  avgCostIqd            Decimal  @default(0) @db.Decimal(18, 4)
-  lastPurchaseCostIqd   Decimal? @db.Decimal(18, 4)
-  lastLandedCostIqd     Decimal? @db.Decimal(18, 4)
-  version               Int      @default(0)
-  updatedAt             DateTime @updatedAt @db.Timestamptz(3)
+  skuId               String   @id @db.Uuid
+  onHandQtyForCost    Int      @default(0)
+  avgCostIqd          Decimal  @default(0) @db.Decimal(18, 4)
+  lastPurchaseCostIqd Decimal? @db.Decimal(18, 4)
+  lastLandedCostIqd   Decimal? @db.Decimal(18, 4)
+  version             Int      @default(0)
+  updatedAt           DateTime @updatedAt @db.Timestamptz(3)
 
   sku Sku @relation(fields: [skuId], references: [id], onDelete: Cascade)
 
   @@map("sku_cost_states")
 }
 
-/** Append-only cost history: never rewritten, and never used to recompute recognized Sales profit. */
+/**
+ * Append-only cost history: never rewritten, and never used to recompute recognized Sales profit.
+ */
 model PurchaseCostHistory {
   id                 String   @id @default(uuid()) @db.Uuid
   skuId              String   @db.Uuid
@@ -2115,15 +2239,15 @@ model PurchaseCostHistory {
  * (STOCK_COUNT_ADJUST) and are applied as deltas through adjustPhysical on approval.
  */
 model StockCount {
-  id         String           @id @default(uuid()) @db.Uuid
-  code       String           @unique @db.VarChar(40)
-  status     StockCountStatus @default(OPEN)
-  note       String?          @db.VarChar(500)
-  openedById String           @db.Uuid
-  openedAt   DateTime         @default(now()) @db.Timestamptz(3)
-  closedById String?          @db.Uuid
-  closedAt   DateTime?        @db.Timestamptz(3)
-  approvalRequestId String?   @db.Uuid
+  id                String           @id @default(uuid()) @db.Uuid
+  code              String           @unique @db.VarChar(40)
+  status            StockCountStatus @default(OPEN)
+  note              String?          @db.VarChar(500)
+  openedById        String           @db.Uuid
+  openedAt          DateTime         @default(now()) @db.Timestamptz(3)
+  closedById        String?          @db.Uuid
+  closedAt          DateTime?        @db.Timestamptz(3)
+  approvalRequestId String?          @db.Uuid
 
   opener User             @relation("stockCountOpener", fields: [openedById], references: [id], onDelete: Restrict)
   lines  StockCountLine[]
@@ -2133,48 +2257,52 @@ model StockCount {
 }
 
 model StockCountLine {
-  id           String    @id @default(uuid()) @db.Uuid
-  countId      String    @db.Uuid
-  skuId        String    @db.Uuid
-  expectedQty  Int
-  countedQty   Int?
-  countedById  String?   @db.Uuid
-  countedAt    DateTime? @db.Timestamptz(3)
-  adjustedAt   DateTime? @db.Timestamptz(3)
+  id          String    @id @default(uuid()) @db.Uuid
+  countId     String    @db.Uuid
+  skuId       String    @db.Uuid
+  expectedQty Int
+  countedQty  Int?
+  countedById String?   @db.Uuid
+  countedAt   DateTime? @db.Timestamptz(3)
+  adjustedAt  DateTime? @db.Timestamptz(3)
 
-  count     StockCount @relation(fields: [countId], references: [id], onDelete: Cascade)
-  sku       Sku        @relation(fields: [skuId], references: [id], onDelete: Restrict)
-  counter   User?      @relation("stockCountCounter", fields: [countedById], references: [id], onDelete: Restrict)
+  count   StockCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+  sku     Sku        @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  counter User?      @relation("stockCountCounter", fields: [countedById], references: [id], onDelete: Restrict)
 
   @@unique([countId, skuId])
   @@map("stock_count_lines")
 }
 
-/** Supplier bill (invoice from a supplier). Amount in IQD is fixed at the recorded rate. */
+/**
+ * Supplier bill (invoice from a supplier). Amount in IQD is fixed at the recorded rate.
+ */
 model SupplierInvoice {
-  id                String   @id @default(uuid()) @db.Uuid
-  supplierId        String   @db.Uuid
-  purchaseOrderId   String?  @db.Uuid
-  supplierInvoiceNo String   @db.VarChar(80)
-  currency          String   @db.VarChar(3)
-  rateToIqd         Decimal  @db.Decimal(18, 6)
-  amountForeign     Decimal  @db.Decimal(18, 4)
-  amountIqd         Decimal  @db.Decimal(18, 4)
-  issuedOn          DateTime @db.Timestamptz(3)
+  id                String    @id @default(uuid()) @db.Uuid
+  supplierId        String    @db.Uuid
+  purchaseOrderId   String?   @db.Uuid
+  supplierInvoiceNo String    @db.VarChar(80)
+  currency          String    @db.VarChar(3)
+  rateToIqd         Decimal   @db.Decimal(18, 6)
+  amountForeign     Decimal   @db.Decimal(18, 4)
+  amountIqd         Decimal   @db.Decimal(18, 4)
+  issuedOn          DateTime  @db.Timestamptz(3)
   dueOn             DateTime? @db.Timestamptz(3)
-  createdById       String   @db.Uuid
-  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  createdById       String    @db.Uuid
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
 
-  supplier    Supplier    @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
-  createdBy   User        @relation("supplierInvoiceCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  allocations SupplierPaymentAllocation[]
+  supplier      Supplier                    @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseOrder PurchaseOrder?              @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  createdBy     User                        @relation("supplierInvoiceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  allocations   SupplierPaymentAllocation[]
 
   @@unique([supplierId, supplierInvoiceNo])
   @@map("supplier_invoices")
 }
 
-/** Payment to a supplier. Approved through maker-checker (SUPPLIER_PAYMENT). Unallocated remainder is advance credit. */
+/**
+ * Payment to a supplier. Approved through maker-checker (SUPPLIER_PAYMENT). Unallocated remainder is advance credit.
+ */
 model SupplierPayment {
   id             String   @id @default(uuid()) @db.Uuid
   supplierId     String   @db.Uuid
@@ -2188,8 +2316,8 @@ model SupplierPayment {
   createdById    String   @db.Uuid
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
 
-  supplier    Supplier    @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  createdBy   User        @relation("supplierPaymentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  supplier    Supplier                    @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy   User                        @relation("supplierPaymentCreator", fields: [createdById], references: [id], onDelete: Restrict)
   allocations SupplierPaymentAllocation[]
 
   @@map("supplier_payments")
@@ -2229,24 +2357,26 @@ enum PurchaseReturnStatus {
   REJECTED
 }
 
-/** Internal need for stock. Approved by a different purchase.approve holder, then converted into an RFQ. */
+/**
+ * Internal need for stock. Approved by a different purchase.approve holder, then converted into an RFQ.
+ */
 model PurchaseRequest {
-  id              String                @id @default(uuid()) @db.Uuid
-  code            String                @unique @db.VarChar(40)
-  status          PurchaseRequestStatus @default(DRAFT)
-  note            String?               @db.VarChar(500)
-  requestedById   String                @db.Uuid
-  approvedById    String?               @db.Uuid
-  approvedAt      DateTime?             @db.Timestamptz(3)
-  decisionReason  String?               @db.VarChar(500)
-  supplierId      String?               @db.Uuid
-  version         Int                   @default(0)
-  createdAt       DateTime              @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime              @updatedAt @db.Timestamptz(3)
+  id             String                @id @default(uuid()) @db.Uuid
+  code           String                @unique @db.VarChar(40)
+  status         PurchaseRequestStatus @default(DRAFT)
+  note           String?               @db.VarChar(500)
+  requestedById  String                @db.Uuid
+  approvedById   String?               @db.Uuid
+  approvedAt     DateTime?             @db.Timestamptz(3)
+  decisionReason String?               @db.VarChar(500)
+  supplierId     String?               @db.Uuid
+  version        Int                   @default(0)
+  createdAt      DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime              @updatedAt @db.Timestamptz(3)
 
-  requestedBy User                 @relation("prRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  approvedBy  User?                @relation("prApprover", fields: [approvedById], references: [id], onDelete: Restrict)
-  supplier    Supplier?            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  requestedBy User                  @relation("prRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  User?                 @relation("prApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  supplier    Supplier?             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   lines       PurchaseRequestLine[]
   rfqs        Rfq[]
 
@@ -2255,12 +2385,12 @@ model PurchaseRequest {
 }
 
 model PurchaseRequestLine {
-  id        String          @id @default(uuid()) @db.Uuid
-  requestId String          @db.Uuid
+  id        String  @id @default(uuid()) @db.Uuid
+  requestId String  @db.Uuid
   lineNo    Int
-  skuId     String          @db.Uuid
+  skuId     String  @db.Uuid
   qty       Int
-  note      String?         @db.VarChar(255)
+  note      String? @db.VarChar(255)
 
   request PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
   sku     Sku             @relation(fields: [skuId], references: [id], onDelete: Restrict)
@@ -2269,7 +2399,9 @@ model PurchaseRequestLine {
   @@map("purchase_request_lines")
 }
 
-/** Request for quotation sent to one or more suppliers. Awarding creates a draft purchase order from one supplier's quotes. */
+/**
+ * Request for quotation sent to one or more suppliers. Awarding creates a draft purchase order from one supplier's quotes.
+ */
 model Rfq {
   id                String    @id @default(uuid()) @db.Uuid
   code              String    @unique @db.VarChar(40)
@@ -2285,10 +2417,10 @@ model Rfq {
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
 
-  createdBy       User                 @relation("rfqCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  purchaseRequest PurchaseRequest?     @relation(fields: [purchaseRequestId], references: [id], onDelete: Restrict)
-  awardedSupplier Supplier?            @relation("rfqAwardedSupplier", fields: [awardedSupplierId], references: [id], onDelete: Restrict)
-  purchaseOrder   PurchaseOrder?       @relation("rfqPo", fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  createdBy       User             @relation("rfqCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  purchaseRequest PurchaseRequest? @relation(fields: [purchaseRequestId], references: [id], onDelete: Restrict)
+  awardedSupplier Supplier?        @relation("rfqAwardedSupplier", fields: [awardedSupplierId], references: [id], onDelete: Restrict)
+  purchaseOrder   PurchaseOrder?   @relation("rfqPo", fields: [purchaseOrderId], references: [id], onDelete: Restrict)
   lines           RfqLine[]
   invitees        RfqSupplier[]
 
@@ -2324,7 +2456,9 @@ model RfqLine {
   @@map("rfq_lines")
 }
 
-/** Immutable supplier quote per RFQ line. A supplier that re-quotes needs a new RFQ, so history is never rewritten. */
+/**
+ * Immutable supplier quote per RFQ line. A supplier that re-quotes needs a new RFQ, so history is never rewritten.
+ */
 model RfqQuote {
   id           String   @id @default(uuid()) @db.Uuid
   rfqLineId    String   @db.Uuid
@@ -2335,15 +2469,17 @@ model RfqQuote {
   createdById  String   @db.Uuid
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
-  rfqLine   RfqLine @relation(fields: [rfqLineId], references: [id], onDelete: Restrict)
+  rfqLine   RfqLine  @relation(fields: [rfqLineId], references: [id], onDelete: Restrict)
   supplier  Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  createdBy User    @relation("rfqQuoteCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy User     @relation("rfqQuoteCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@unique([rfqLineId, supplierId])
   @@map("rfq_quotes")
 }
 
-/** Goods sent back to a supplier from accepted receipts. Waits for maker-checker (PURCHASE_RETURN) before stock moves. */
+/**
+ * Goods sent back to a supplier from accepted receipts. Waits for maker-checker (PURCHASE_RETURN) before stock moves.
+ */
 model PurchaseReturn {
   id                String               @id @default(uuid()) @db.Uuid
   code              String               @unique @db.VarChar(40)
@@ -2372,12 +2508,12 @@ model PurchaseReturn {
 }
 
 model PurchaseReturnLine {
-  id                  String  @id @default(uuid()) @db.Uuid
-  purchaseReturnId    String  @db.Uuid
-  purchaseOrderLineId String  @db.Uuid
-  skuId               String  @db.Uuid
+  id                  String   @id @default(uuid()) @db.Uuid
+  purchaseReturnId    String   @db.Uuid
+  purchaseOrderLineId String   @db.Uuid
+  skuId               String   @db.Uuid
   qty                 Int
-  unitCreditIqd       Decimal @db.Decimal(18, 4)
+  unitCreditIqd       Decimal  @db.Decimal(18, 4)
   avgCostIqd          Decimal? @db.Decimal(18, 4)
 
   purchaseReturn    PurchaseReturn    @relation(fields: [purchaseReturnId], references: [id], onDelete: Restrict)
@@ -2387,7 +2523,9 @@ model PurchaseReturnLine {
   @@map("purchase_return_lines")
 }
 
-/** Reduces what we owe the supplier. Created only when its purchase return is approved. */
+/**
+ * Reduces what we owe the supplier. Created only when its purchase return is approved.
+ */
 model SupplierCreditNote {
   id               String   @id @default(uuid()) @db.Uuid
   creditNo         String   @unique @db.VarChar(40)
@@ -2436,7 +2574,9 @@ model StockAdjustment {
   @@map("stock_adjustments")
 }
 
-/** Single-use staff MFA recovery codes. Only a keyed hash is stored; the plaintext is shown once at generation. */
+/**
+ * Single-use staff MFA recovery codes. Only a keyed hash is stored; the plaintext is shown once at generation.
+ */
 model StaffRecoveryCode {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @db.Uuid

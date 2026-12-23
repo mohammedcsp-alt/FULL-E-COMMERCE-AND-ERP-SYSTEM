@@ -26,7 +26,7 @@ export default async function QuotationDetail({ params }: { params: Promise<{ id
   if (!isUuid(id)) return <NotFoundCard message={L('لا يوجد عرض بهذا المعرّف.', 'No quotation with this identifier.')} />;
   let q;
   try {
-    q = await getQuotation(id);
+    q = await getQuotation(id, { availability: user.permissions.has(PERMISSIONS.INVENTORY_VIEW) });
   } catch (e) {
     if (e instanceof AppError && e.code === 'NOT_FOUND') return <NotFoundCard message={L('لا يوجد عرض بهذا المعرّف.', 'No quotation with this identifier.')} />;
     throw e;
@@ -50,7 +50,7 @@ export default async function QuotationDetail({ params }: { params: Promise<{ id
         subtitle={L('عروض الأسعار › عرض', 'Quotations › View')}
         actions={
           <>
-            <Link className="btn" href={`/admin/sales/quotations/${q.id}/print?lang=${locale}`}>{L('ملف PDF', 'PDF file')}</Link>
+            <Link className="btn" href={`/admin/sales/quotations/${q.id}/print?lang=${locale}`}>{L('معاينة / PDF', 'Preview / PDF')}</Link>
             <Link className="btn" href="/admin/sales/quotations">{L('رجوع', 'Back')}</Link>
           </>
         }

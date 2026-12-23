@@ -13,7 +13,7 @@ export type ReadLine = {
   unitPrice: string;
   lineTotal: string;
   note: string | null;
-  available: number;
+  available: number | null;
 };
 
 /** Read-only product lines with search by name, SKU or barcode (screen 6 of the Quotations requirements). */
@@ -62,7 +62,7 @@ export function QuotationLines({ locale, lines, total }: { locale: 'ar' | 'en'; 
                 <td>
                   <div>{l.title}</div>
                   <div className="qt-sub code">{l.sku}{l.barcode ? ` · ${l.barcode}` : ''}</div>
-                  <div className={`qt-sub${l.available < l.qty ? ' qt-warn' : ''}`}>{L('المتوفر', 'Available')}: {l.available}</div>
+                  {l.available !== null && <div className={`qt-sub${l.available < l.qty ? ' qt-warn' : ''}`}>{L('المتوفر', 'Available')}: {l.available}</div>}
                 </td>
                 <td className="num">{l.qty}</td>
                 <td className="num">{money(l.listUnitPrice)}</td>

@@ -101,3 +101,9 @@
   .qt-editor, .qt-detail { grid-template-columns: minmax(0, 1fr); }
   .qt-span-2 { grid-column: auto; }
 }
+
+/* Bulk action bar (list view, shown while rows are selected) */
+.qt-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--brand, #0f6b5c); border-radius: var(--radius, 8px); background: var(--c-surface-2, #f4f8f7); }
+.qt-bulk-cancel { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.qt-bulk-cancel input { flex: 1 1 260px; min-width: 200px; padding: 6px 10px; border: 1px solid var(--c-border, #d9dee7); border-radius: 6px; }
+.qt-bulk-msg { font-size: 13px; color: var(--c-muted); }

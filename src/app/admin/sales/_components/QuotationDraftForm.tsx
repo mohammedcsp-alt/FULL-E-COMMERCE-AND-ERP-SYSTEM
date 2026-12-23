@@ -7,7 +7,7 @@ import { QuotationTimeline, type InternalNote, type TimelineEntry } from './Quot
 
 const DISCOUNT_LIMIT_PERCENT = 10;
 
-type Found = { id: string; sku: string; barcode: string | null; nameAr: string; nameEn: string; unitPrice: string | null; available: number };
+type Found = { id: string; sku: string; barcode: string | null; nameAr: string; nameEn: string; unitPrice: string | null; available: number | null };
 export type DraftLine = {
   skuId: string;
   sku: string;
@@ -16,7 +16,7 @@ export type DraftLine = {
   listUnitPrice: string | null;
   discountPct: number;
   note: string | null;
-  available: number;
+  available: number | null;
 };
 export type DraftInitial = {
   id?: string;
@@ -208,7 +208,7 @@ export function QuotationDraftForm({
                   <li key={f.id}>
                     <button type="button" className="qt-found-btn" onClick={() => add(f)}>
                       <span>{labelOf(f)}</span>
-                      <span className="qt-sub code">{f.sku}{f.barcode ? ` · ${f.barcode}` : ''} · {f.unitPrice ? `${money(Number(f.unitPrice))} IQD` : L('بلا سعر', 'no price')} · {L('المتوفر', 'Available')}: {f.available}</span>
+                      <span className="qt-sub code">{f.sku}{f.barcode ? ` · ${f.barcode}` : ''} · {f.unitPrice ? `${money(Number(f.unitPrice))} IQD` : L('بلا سعر', 'no price')} · {f.available === null ? '' : `${L('المتوفر', 'Available')}: ${f.available}`}</span>
                     </button>
                   </li>
                 ))}
@@ -246,7 +246,7 @@ export function QuotationDraftForm({
                     <td>
                       <div>{l.title}</div>
                       <div className="qt-sub code">{l.sku}</div>
-                      <div className={`qt-sub${l.available < l.qty ? ' qt-warn' : ''}`}>{L('المتوفر', 'Available')}: {l.available}</div>
+                      {l.available !== null && <div className={`qt-sub${l.available < l.qty ? ' qt-warn' : ''}`}>{L('المتوفر', 'Available')}: {l.available}</div>}
                     </td>
                     <td className="num">
                       <input aria-label={`${L('الكمية', 'Qty')} ${l.sku}`} type="number" min={1} value={l.qty} dir="ltr" disabled={disabled} onChange={(e) => patch(idx, { qty: Math.max(1, Number(e.target.value) || 1) })} />

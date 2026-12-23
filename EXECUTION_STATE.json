@@ -1,8 +1,8 @@
 {
   "project": "SupplyNest Unified ERP",
   "updated": "2026-12-23",
-  "lastCompletedTask": "QUOT-UPDATE (Quotations module, UPDATE_REQUIREMENTS/02-Quotations.docx)",
-  "currentCommit": "934e16a",
+  "lastCompletedTask": "QUOT-UPDATE refinements (Quotations module: bulk actions, customer PDF/Excel/preview, availability gating, verification, smoke-record cleanup)",
+  "currentCommit": "this commit (see git log -1)",
   "consolidation": {
     "date": "2026-12-23",
     "authoritativeFolder": "C:\\Users\\HP\\Documents\\Clude project files\\SUPPLYNEST-UNIFIED-ERP",
@@ -43,19 +43,23 @@
   ],
   "incidents": [
     "2026-12-22: first test:e2e run lacked DATABASE_URL in .env.test, so migrate and seed targeted supplynest_unified_dev (passwords of seeded accounts reset to the dev password). Fixed by adding DATABASE_URL to .env.test (local, gitignored).",
-    "2026-12-22: customers grid browser smoke runs (about 8) created synthetic test customers in supplynest_unified_dev (phones 0770xxxxxxx, names Smoke Customer / Imported Smoke). Audit rows are append-only and remain. Not yet cleaned up.",
-    "2026-12-23: Quotations browser smoke runs created synthetic quotations (QT-2026-0000xx) in supplynest_unified_dev, most now in the trash. Not cleaned up. Repeated logins hit the 5-per-15-minutes login rate limit (429) during testing."
+    "2026-12-22: customers grid smoke runs created 11 synthetic customers (Smoke Customer / Imported Smoke). Removed 2026-12-23 by storage/cleanup-smoke-records.ts after dry run; audit rows remain.",
+    "2026-12-23: quotation smoke runs created 4 synthetic quotations (QT-2026-000001..000004). Removed 2026-12-23 by the same script; audit rows remain.",
+    "2026-12-23: first ops smoke ran without a row to select because the list view was empty and the trash list response was not awaited; fixed in storage/quot-ops-smoke.mjs.",
+    "2026-12-23: preview page crashed (function prop passed to client component); fixed by passing a string href."
   ],
   "realDataMigration": "DEFERRED (owner decision): migrate b2b_store_dev records only after the unified app is completed, tested and manually accepted. Do not read/copy/modify/delete original records.",
   "currentModule": {
     "name": "Quotations (QUOT-UPDATE)",
     "document": "UPDATE_REQUIREMENTS/02-Quotations.docx (project root; private, git-ignored)",
-    "status": "implemented; local commit only, not pushed (push not authorized for this module)",
+    "status": "implemented and verified locally; local commit only, not pushed (push not authorized)",
     "workingPage": "http://127.0.0.1:3300/admin/sales/quotations",
     "screens": [
-      "list with views, filters, columns, sorting, paging",
-      "create/edit draft with customer, dates, lines, line discounts, notes and availability",
-      "read-only issued view with product search (name/SKU/barcode), public identifier and timeline",
+      "list with views, filters, columns, sorting, paging, row selection",
+      "bulk action bar: PDF and Excel export; move to trash (drafts); cancel with reason (eligible quotations); restore from trash",
+      "create/edit draft with customer, dates, lines, line discounts, notes and availability (staff with inventory.view only)",
+      "read-only issued view with product search, public identifier and timeline",
+      "customer-facing preview (Arabic or English, iframe srcDoc) with print, PDF download and Excel export",
       "trash (drafts) and restore"
     ]
   },
@@ -71,11 +75,39 @@
     "workingPage": "http://127.0.0.1:3300/admin/customers"
   },
   "quotationsVerified": {
-    "typecheck": "tsc --noEmit exit 0",
+    "typecheck": "tsc --noEmit exit 0 after refinements",
     "migration": "20261223100000_quotations_module applied (prisma migrate deploy); backfill for issue date, public id and list price",
-    "vitest": "75 files, 556 tests passed (includes tests/integration/quotations-module.test.ts)",
-    "build": "next build exit 0",
-    "browser": "smoke passed on http://127.0.0.1:3300: login, list, filter panel, columns menu, trash view, create draft with 5% line discount (14,250), internal note, move to trash, trashed read-only view; 0 console errors",
+    "vitest": "full suite: 76 files passed (includes tests/integration/quotations-module.test.ts 5, tests/integration/quotations-operations.test.ts 7, sales-v34-quotations)",
+    "focused_vitest": "quotations-module + sales-v34-quotations + quotations-operations: 22 tests passed",
+    "build": "next build exit 0 (run before QuotationPreview prop fix; see rebuild note)",
+    "browser": "storage/quot-ops-smoke.mjs: login, list with bulk bar (4 trashed rows), PDF download (%PDF, 60 KB), Excel download (PK), preview renders without availability, staff detail shows availability; 0 console errors",
+    "not_exercised_in_browser": "bulk cancel / move to trash / restore clicks (covered by service tests bulkQuotationAction; no mutations run in the browser smoke)",
     "layout": "product table fits at 1440px; horizontal scroll remains at 1024px (about 50px)"
+  },
+  "quotationsDecisions": [
+    "Customer documents (PDF, Excel, preview) never show stock availability or internal notes; availability is returned only with inventory.view.",
+    "PDF rendering: headless Chromium via playwright-core 1.65.0 (declared as a runtime dependency; was transitive). One renderer (src/modules/sales/quotation-document.ts) feeds preview, PDF.",
+    "Email delivery deferred (no email service configured). No email button.",
+    "Branch shown as \"Main (temporary)\" on documents and exports; no Branch model created.",
+    "Sent quotations are cancelled, not deleted; deletion is limited to draft trash moves. Every export, bulk action and transition writes an audit row."
+  ],
+  "quotationsCleanup": {
+    "date": "2026-12-23",
+    "script": "storage/cleanup-smoke-records.ts (git-ignored; dry run then --apply)",
+    "quotationsRemoved": [
+      "QT-2026-000001",
+      "QT-2026-000002",
+      "QT-2026-000003",
+      "QT-2026-000004"
+    ],
+    "quotationCriteria": "quotationNumber exact, DRAFT, trashed, customer +9647700001001, only \"Smoke test note\" internal notes, audit actions limited to create/archive/note/export",
+    "customersRemoved": 11,
+    "customerCriteria": "userType CUSTOMER, createdAt 2026-12-22 18:00-20:00 UTC, displayName \"Smoke Customer NNNNNN\" or \"Imported Smoke NNNNNN\", status REGISTERED, zero orders, quotations, addresses",
+    "auditRows": "cleanup recorded as quotation.smoke_cleanup and user.smoke_cleanup; prior audit rows remain (append-only)",
+    "untouched": "6 seeded dev accounts (Dev Customer Level A/B, Dev Registered, Dev Approval Pending, Dev Suspended, Dev Rejected) and all staff; no customer had dependents.",
+    "remaining": {
+      "quotations": 0,
+      "customers": 6
+    }
   }
 }

@@ -2,7 +2,7 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { Prisma, type QuotationStatus } from '@prisma/client';
 import { db, type Tx } from '@/lib/db';
-import { errors } from '@/lib/errors';
+import { AppError, errors } from '@/lib/errors';
 import { writeAudit } from '@/lib/audit';
 import { getNumberSetting } from '@/lib/settings';
 import { PERMISSIONS } from '@/lib/rbac';
@@ -480,7 +480,7 @@ async function availabilityBySku(skuIds: string[]): Promise<Map<string, number>>
   return new Map(balances.map((b) => [b.skuId, Math.max(0, b.physicalOnHand - b.reservedQty)]));
 }
 
-export async function getQuotation(id: string) {
+export async function getQuotation(id: string, opts: { availability?: boolean } = {}) {
   await expireDueQuotations();
   const q = await db.quotation.findUnique({
     where: { id },
@@ -534,7 +534,7 @@ export async function getQuotation(id: string) {
       unitPrice: i.unitPrice.toFixed(0),
       lineTotal: i.lineTotal.toFixed(0),
       note: i.note,
-      available: available.get(i.skuId) ?? 0,
+      available: opts.availability ? (available.get(i.skuId) ?? 0) : null,
     })),
     internalNotes: q.notesLog.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, authorPhone: n.author.phone })),
     timeline: audit.map((a) => ({ action: a.action, occurredAt: a.occurredAt, actorPhone: a.actorId ? phoneOf.get(a.actorId) ?? null : null, reason: a.reason })),
@@ -565,6 +565,45 @@ export async function searchQuotableSkus(actor: CurrentUser, customerId: string,
     nameAr: s.nameAr,
     nameEn: s.nameEn,
     unitPrice: s.tierPrices[0] ? s.tierPrices[0].amount.toFixed(0) : null,
-    available: s.inventory ? Math.max(0, s.inventory.physicalOnHand - s.inventory.reservedQty) : 0,
+    available: actor.permissions.has(PERMISSIONS.INVENTORY_VIEW) ? (s.inventory ? Math.max(0, s.inventory.physicalOnHand - s.inventory.reservedQty) : 0) : null,
   }));
+}
+
+/** Bulk cancellation, trash and restore. Each item runs its own audited transition; ineligible items are skipped with the reason. */
+export const BULK_ACTIONS = ['cancel', 'archive', 'restore'] as const;
+export type BulkAction = (typeof BULK_ACTIONS)[number];
+
+export async function bulkQuotationAction(actor: CurrentUser, input: { action: BulkAction; ids: string[]; reason?: string | null }) {
+  if (!actor.permissions.has(PERMISSIONS.QUOTATION_MANAGE)) throw errors.forbidden();
+  const ids = [...new Set(input.ids)];
+  if (ids.length === 0 || ids.length > 200) throw errors.validation('Select 1 to 200 quotations');
+  const reason = (input.reason ?? '').trim();
+  if (input.action === 'cancel' && reason.length < 3) throw errors.validation('Give a reason (at least 3 characters) for bulk cancellation');
+  const done: string[] = [];
+  const skipped: Array<{ id: string; reason: string }> = [];
+  for (const id of ids) {
+    try {
+      if (input.action === 'cancel') await transitionQuotation(actor, id, 'cancel', { reason });
+      else if (input.action === 'archive') await archiveQuotation(actor, id);
+      else await restoreQuotation(actor, id);
+      done.push(id);
+    } catch (e) {
+      if (e instanceof AppError) skipped.push({ id, reason: e.message });
+      else throw e;
+    }
+  }
+  return { action: input.action, done, skipped };
+}
+
+/** Loads quotations for a document or workbook. Internal notes and stock levels are never included. Each export is audited. */
+export async function loadQuotationsForExport(actor: CurrentUser, ids: string[], format: 'pdf' | 'xlsx' | 'html') {
+  if (!actor.permissions.has(PERMISSIONS.QUOTATION_VIEW)) throw errors.forbidden();
+  const unique = [...new Set(ids)];
+  if (unique.length === 0 || unique.length > 200) throw errors.validation('Select 1 to 200 quotations');
+  const out: Awaited<ReturnType<typeof getQuotation>>[] = [];
+  for (const id of unique) out.push(await getQuotation(id, { availability: false }));
+  await db.$transaction(async (tx) => {
+    for (const q of out) await writeAudit(tx, { actorId: actor.id, action: 'quotation.export', entityType: 'quotation', entityId: q.id, after: { format, batchSize: out.length } });
+  });
+  return out;
 }

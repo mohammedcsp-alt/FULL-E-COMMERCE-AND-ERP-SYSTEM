@@ -98,7 +98,7 @@ describe('Quotations module update (02-Quotations)', () => {
     expect(byCustomer.items.every((i) => i.status === 'DRAFT' && i.customerId === c.userId)).toBe(true);
     const sentOnly = await listQuotations({ q: '', status: 'SENT', customerId: c.userId, view: 'active', dateField: 'issue', from: '', to: '', sort: 'number', dir: 'asc', page: 1, pageSize: 25 });
     expect(sentOnly.items.length).toBe(0);
-    const view = await getQuotation(q.id);
+    const view = await getQuotation(q.id, { availability: true });
     expect(view.items[0].available).toBe(9);
     await expect(getQuotation(randomUUID())).rejects.toMatchObject({ code: 'NOT_FOUND' });
     const bal = await db.inventoryBalance.findUniqueOrThrow({ where: { skuId: sku.skuId } });

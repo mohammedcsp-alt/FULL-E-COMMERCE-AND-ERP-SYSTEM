@@ -98,6 +98,11 @@ export function QuotationsGrid({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [reloadKey, setReloadKey] = useState(0);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
 
   useEffect(() => {
     try {
@@ -141,7 +146,7 @@ export function QuotationsGrid({
     return () => {
       cancelled = true;
     };
-  }, [view, applied, q, sort, page]);
+  }, [view, applied, q, sort, page, reloadKey]);
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const visibleCols = COLUMNS.filter((c) => visible[c.key]);
@@ -211,6 +216,35 @@ export function QuotationsGrid({
       case 'updatedAt':
         return dateText(r.updatedAt);
     }
+  }
+
+  function exportHref(format: 'pdf' | 'xlsx') {
+    const ids = [...selected].join(',');
+    return `/api/v1/sales/quotations/export?format=${format}&lang=${locale}&ids=${encodeURIComponent(ids)}`;
+  }
+
+  async function runBulk(action: 'archive' | 'restore' | 'cancel', reason?: string) {
+    setBulkBusy(true);
+    setBulkMsg(null);
+    const ids = [...selected];
+    const res = await api<{ done: string[]; skipped: Array<{ id: string; reason: string }> }>('/api/v1/sales/quotations/bulk', {
+      method: 'POST',
+      body: { action, ids, reason: reason ?? null },
+    });
+    setBulkBusy(false);
+    if (!res.ok) {
+      setBulkMsg(res.message);
+      return;
+    }
+    const skipped = res.data.skipped.length;
+    const first = res.data.skipped[0]?.reason;
+    setBulkMsg(
+      `${L('تم', 'Done')}: ${res.data.done.length} · ${L('تم تخطي', 'Skipped')}: ${skipped}${first ? ` (${first})` : ''}`,
+    );
+    setCancelOpen(false);
+    setCancelReason('');
+    setSelected(new Set());
+    setReloadKey((k) => k + 1);
   }
 
   function toggleSort(key: SortKey) {
@@ -342,6 +376,38 @@ export function QuotationsGrid({
       )}
 
       {error && <div role="alert" className="adm-empty">{error}</div>}
+      {selected.size > 0 && (
+        <div className="qt-bulk" role="region" aria-label={L('إجراءات جماعية', 'Bulk actions')}>
+          <strong>{selected.size} {L('محدد', 'selected')}</strong>
+          <a className="btn" href={exportHref('pdf')}>{L('تنزيل PDF', 'Download PDF')}</a>
+          <a className="btn" href={exportHref('xlsx')}>{L('تصدير Excel', 'Export Excel')}</a>
+          {canManage && view === 'active' && (
+            <>
+              <button type="button" className="btn" disabled={bulkBusy} onClick={() => runBulk('archive')}>{L('نقل إلى المهملات', 'Move to trash')}</button>
+              <button type="button" className="btn btn-danger" disabled={bulkBusy} onClick={() => setCancelOpen((o) => !o)}>{L('إلغاء المحدد', 'Cancel selected')}</button>
+            </>
+          )}
+          {canManage && view === 'archived' && (
+            <button type="button" className="btn" disabled={bulkBusy} onClick={() => runBulk('restore')}>{L('استعادة', 'Restore')}</button>
+          )}
+          <button type="button" className="btn" disabled={bulkBusy} onClick={() => setSelected(new Set())}>{L('مسح التحديد', 'Clear selection')}</button>
+          {cancelOpen && canManage && (
+            <div className="qt-bulk-cancel">
+              <input
+                aria-label={L('سبب الإلغاء', 'Cancellation reason')}
+                value={cancelReason}
+                maxLength={300}
+                placeholder={L('سبب الإلغاء (3 أحرف على الأقل)', 'Reason for cancellation (at least 3 characters)')}
+                onChange={(e) => setCancelReason(e.target.value)}
+              />
+              <button type="button" className="btn btn-danger" disabled={bulkBusy || cancelReason.trim().length < 3} onClick={() => runBulk('cancel', cancelReason.trim())}>
+                {L('تأكيد الإلغاء', 'Confirm cancellation')}
+              </button>
+            </div>
+          )}
+          {bulkMsg && <span role="status" className="qt-bulk-msg">{bulkMsg}</span>}
+        </div>
+      )}
       <div className="qt-tablewrap">
         <table className="qt-table">
           <thead>

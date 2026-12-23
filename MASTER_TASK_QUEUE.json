@@ -106,10 +106,10 @@
         "P03-db-migrations"
       ],
       "priority": 2,
-      "status": "pending",
+      "status": "blocked",
       "acceptance": "Each directive item confirmed in code and tested, or added",
       "verification_evidence": null,
-      "blocker_reason": null
+      "blocker_reason": "The purchasing directive is not in the repository: docs/v3.5-purchases/V35_MASTER_SPEC.md states the detailed master specification and acceptance criteria are missing; the only requirement documents in UPDATE_REQUIREMENTS/ (01-Customers.docx and the main project .docx) contain no purchasing acceptance criteria. Owner must supply the purchasing directive (PUR-01..PUR-06 detail, RFQ, supplier credit note/payment and multi-currency acceptance). docs/v3.5-purchases/V35_STATUS.md lists requests, RFQs, supplier invoices/payments and credit notes as not implemented."
     },
     {
       "id": "P06-sku-dimensions-tags",
@@ -118,9 +118,9 @@
         "P05-barcodes"
       ],
       "priority": 3,
-      "status": "pending",
+      "status": "done",
       "acceptance": "Fields stored, shown in admin, exposed to storefront; import supported",
-      "verification_evidence": null,
+      "verification_evidence": "Schema Sku.weightGrams/lengthMm/widthMm/heightMm/tags (prisma/schema.prisma). Admin service and form (src/modules/catalog/admin.ts, src/app/admin/catalog). Import columns WEIGHT_G/LENGTH_MM/WIDTH_MM/HEIGHT_MM/TAGS (src/modules/imports/products-import.ts). Public catalog projection (src/modules/catalog/public.ts). Tests: tests/integration/sku-physical-tags.test.ts (3), tests/integration/product-import-physical.test.ts (1, new), catalog-storefront and imports tests green. Storefront UI does not render the fields; exposure is via the public catalog projection.",
       "blocker_reason": null
     },
     {

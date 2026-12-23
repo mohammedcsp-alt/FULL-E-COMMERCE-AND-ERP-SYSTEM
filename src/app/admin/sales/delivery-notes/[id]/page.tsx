@@ -4,6 +4,7 @@ import { PERMISSIONS } from '@/lib/rbac';
 import { gatePage, isUuid } from '@/app/admin/_lib/gate';
 import { getCurrentUser } from '@/lib/session';
 import { getDeliveryNote, STATUS_LABELS } from '@/modules/sales/delivery-notes';
+import { loadRelatedOperations } from '@/modules/sales/delivery-note-links';
 import { DeliveryNoteActions } from '../../_components/DeliveryNoteActions';
 import '../../../css/quotations.css';
 
@@ -18,7 +19,14 @@ export default async function DeliveryNoteDetail({ params }: { params: Promise<{
   const user = await getCurrentUser();
   if (!user) notFound();
   const d = await getDeliveryNote(user, id);
+  const related = await loadRelatedOperations(user, d.order.id);
   const { L, locale } = g;
+  const STATE_LABEL: Record<string, { ar: string; en: string }> = {
+    NONE: { ar: 'لم يُسلَّم بعد', en: 'Not delivered yet' },
+    PARTIAL: { ar: 'تسليم جزئي', en: 'Partially delivered' },
+    FULL: { ar: 'تسليم كامل', en: 'Fully delivered' },
+  };
+  const coverageState = STATE_LABEL[related.coverage.state];
   const label = STATUS_LABELS[d.status];
   const addr = d.recipient as { governorate?: string; area?: string; details?: string };
   const canManage = user.permissions.has(PERMISSIONS.DELIVERY_NOTE_MANAGE);
@@ -66,6 +74,51 @@ export default async function DeliveryNoteDetail({ params }: { params: Promise<{
           </tbody>
         </table>
       </div>
+
+      <div className="qt-section-title"><strong>{L('الدليل التشغيلي المرتبط', 'Related operational records')}</strong></div>
+      <div className="qt-info-card" style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+        <div><div className="qt-sub">{L('تغطية التسليم', 'Delivery coverage')}</div><strong>{L(coverageState.ar, coverageState.en)}</strong> <span dir="ltr">{related.coverage.deliveredQty}/{related.coverage.orderedQty}</span></div>
+        <div><div className="qt-sub">{L('المتبقي على الطلب', 'Outstanding on order')}</div><span dir="ltr">{related.coverage.outstandingQty}</span></div>
+        {related.fulfillment && (
+          <div><div className="qt-sub">{L('سير التجهيز (للقراءة فقط)', 'Fulfilment job (read-only)')}</div>
+            <Link href={`/fulfillment/jobs/${related.fulfillment.id}`} dir="ltr">{related.fulfillment.documentNo}</Link> · {related.fulfillment.status}
+            <div className="qt-sub">{L('الطرود الممسوحة', 'Parcels scanned')}: {related.fulfillment.parcelsScanned}/{related.fulfillment.parcels.length}</div>
+          </div>
+        )}
+        {related.shipment && (
+          <div><div className="qt-sub">{L('الشحنة والشركة', 'Shipment and courier')}</div>
+            <Link href={`/accounting/shipments/${related.shipment.id}`}>{related.shipment.courierName}</Link> · {related.shipment.deliveryStatus}
+            {related.shipment.trackingNote && <div className="qt-sub" dir="ltr">{related.shipment.trackingNote}</div>}
+          </div>
+        )}
+        {related.invoices.length > 0 && (
+          <div><div className="qt-sub">{L('الفواتير (مرجع فقط)', 'Invoices (reference only)')}</div>
+            {related.invoices.map((inv) => <div key={inv.id}><Link href={`/admin/sales/invoices/${inv.id}`} dir="ltr">{inv.invoiceNumber}</Link> · {inv.status}</div>)}
+          </div>
+        )}
+        {related.visibility.returns && (
+          <div><div className="qt-sub">{L('المرتجعات', 'Returns')}</div>
+            {related.returns.length === 0 ? '—' : related.returns.map((r) => <div key={r.id}><Link href={`/admin/sales/returns/${r.id}`} dir="ltr">{r.returnNumber}</Link> · {r.status} · <span dir="ltr">{r.receivedQty}/{r.requestedQty}</span></div>)}
+          </div>
+        )}
+      </div>
+      {related.fulfillment && related.fulfillment.parcels.length > 0 && (
+        <div className="qt-table-wrap" style={{ overflow: 'auto', marginTop: 8 }}>
+          <table className="qt-table">
+            <thead><tr><th>#</th><th>{L('الطرد', 'Parcel')}</th><th>{L('الباركود', 'Barcode')}</th><th>{L('رمز التتبع', 'Tracking code')}</th><th className="num">{L('الوزن (غ)', 'Weight (g)')}</th><th>{L('المسح', 'Scanned')}</th></tr></thead>
+            <tbody>
+              {related.fulfillment.parcels.map((p) => (
+                <tr key={p.id}>
+                  <td>{p.packageNo}</td><td>{p.label}</td>
+                  <td dir="ltr">{p.parcelBarcode ? <Link href={`/fulfillment/labels/${p.parcelBarcode}`}>{p.parcelBarcode}</Link> : '—'}</td>
+                  <td dir="ltr">{p.trackingCode ?? '—'}</td><td className="num">{p.weightGrams ?? '—'}</td>
+                  <td dir="ltr">{p.scannedAt ? new Date(p.scannedAt).toISOString().replace('T', ' ').slice(0, 16) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div className="qt-section-title"><strong>{L('الإجراءات', 'Actions')}</strong></div>
       {canManage

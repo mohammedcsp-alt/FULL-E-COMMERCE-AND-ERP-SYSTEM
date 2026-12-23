@@ -1,6 +1,7 @@
 import 'server-only';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
+import { deliveryOperationsSummary } from './delivery-note-links';
 import { errors } from '@/lib/errors';
 import { PERMISSIONS } from '@/lib/rbac';
 import { courierStatement } from '@/modules/accounting/service';
@@ -470,7 +471,10 @@ export async function buildSalesAnalytics(filter: AnalyticsFilter, permissions: 
   if (productsTruncated) notes_.push(`Product table shows the top ${MAX_ROWS} of ${productCount} products.`);
   if (customersTruncated) notes_.push(`Customer table shows the top ${MAX_ROWS} of ${customerEntries.length} customers; customer open balance covers only listed customers.`);
 
+  // Delivery notifications are order-level documents: the summary applies the date and customer filters only.
+  const deliveryOperations = productScoped ? null : await deliveryOperationsSummary(filter.from ?? null, filter.to ?? null, filter.customerId);
   return {
+    deliveryOperations,
     generatedAt: new Date().toISOString(),
     currency: 'IQD' as const,
     filter: {

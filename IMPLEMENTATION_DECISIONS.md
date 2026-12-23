@@ -84,3 +84,11 @@ Decisions are numbered and not revisited without a new entry.
 - Warehouse: no warehouse table exists, so the single branch `MAIN` is used. Multi-warehouse is a future decision.
 - Customer-facing status is not changed by notes. Picking, packing and the fulfilment job stay the source of truth; the note shows fulfilment status read-only.
 - Reports and analytics: not integrated in this update (limitation).
+
+## D-13 — Delivery Notifications integrations (DN-INTEGRATIONS)
+- Read-only integration: related records are read from their owning tables (FulfillmentJob, Package, PickLine, CourierShipment, SalesReturn, SalesInvoice). A note never writes to them and never creates a second workflow.
+- Coverage: delivered quantity counts ISSUED notes only. Returns do not reduce delivered quantity (they are separate documents). Legacy JSON notes are mapped by SKU snapshot.
+- Permissions: fulfilment data needs fulfillment.view; courier data needs fulfillment.view or finance.view; returns need return.view; invoices need finance.view. Quantities need delivery-note view only.
+- Manifests: not implemented. No manifest entity exists; nothing is faked. Tracked as blocked task DN-MANIFEST-LINK.
+- Dark theme: the design tokens had no dark set. A dark token set and a toggle were added globally. The theme is a cookie read by the root layout, so the server renders it. A client-side bootstrap script was rejected because it caused a React 19 hydration mismatch.
+- Verification environment: browser checks run against an isolated server on port 3310 using the test database. The login rate limit was not weakened; the session was saved once and reused.

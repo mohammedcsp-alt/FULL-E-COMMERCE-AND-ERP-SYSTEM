@@ -52,3 +52,12 @@ Detailed task status: `MASTER_TASK_QUEUE.json`. Resume point: `EXECUTION_STATE.j
 - Verification: tsc 0; vitest 79 files / 594 tests passed; next build 0; browser smoke 10/10 OK, 0 console errors (after the login rate-limit window reset; the limit was not bypassed).
 - Working page: http://127.0.0.1:3300/admin/sales/delivery-notes
 - Limitations: see EXECUTION_STATE.json deliveryNotificationsVerified.limitations.
+
+## DN-INTEGRATIONS — Delivery Notifications completion (2026-12-23)
+- Related operational records shown read-only with links: fulfilment job and parcels (barcodes), courier shipment and tracking note, sales returns, invoice references.
+- Full and partial coverage per order (NONE / PARTIAL / FULL) from issued notes.
+- Analytics: sales analytics includes delivery operations (notes by status, orders fully and partially delivered); the analytics page shows three KPIs.
+- Dark theme: dark token set and a light/dark toggle (cookie-based, server-rendered).
+- Verification: tsc 0; vitest 80 files / 599 tests; next build 0; browser 16/16 on the isolated test environment (port 3310, test DB), 0 console errors.
+- Blocked dependency: delivery manifests (no module in this repository). Tracked as DN-MANIFEST-LINK.
+- Working page: http://127.0.0.1:3300/admin/sales/delivery-notes

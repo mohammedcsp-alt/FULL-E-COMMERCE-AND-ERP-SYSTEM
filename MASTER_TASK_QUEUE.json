@@ -285,8 +285,32 @@
       "priority": 0,
       "status": "done",
       "acceptance": "Register, create/pre-fill from eligible orders, unique numbers, quantities prepared/counted, staged workflow, partial issue with reason, cancel and archive controls, status history and audit, print, PDF and Excel export, stock-neutral, invoice as reference only, Arabic RTL and English LTR",
-      "verification_evidence": "tsc exit 0; vitest 79 files / 594 tests; next build exit 0; migrations 20261223224900 and 20261223230000 applied; browser smoke partially run (login rate-limited); browser smoke 10/10 OK, 0 console errors",
+      "verification_evidence": "tsc exit 0; vitest 80 files / 599 tests; next build exit 0; browser 16/16 on isolated test env (port 3310, test DB), console errors 0; schema diff reviewed (delivery-note objects only)",
       "blocker_reason": null
+    },
+    {
+      "id": "DN-INTEGRATIONS",
+      "title": "Delivery Notifications integrations: parcels, packing, couriers, tracking, full/partial deliveries, returns, invoices, reports, dark theme",
+      "dependencies": [
+        "DN-UPDATE"
+      ],
+      "priority": 0,
+      "status": "done",
+      "acceptance": "Related records displayed with real statuses and navigable links; coverage accurate; no stock, invoice or money posted by the note; permissions gate operational data; analytics summary; light and dark themes",
+      "verification_evidence": "tests/integration/sales-delivery-note-links.test.ts 5/5; full vitest 599 passed; browser 16/16 isolated",
+      "blocker_reason": null
+    },
+    {
+      "id": "DN-MANIFEST-LINK",
+      "title": "Delivery manifests integration with delivery notifications",
+      "dependencies": [
+        "DN-INTEGRATIONS"
+      ],
+      "priority": 0,
+      "status": "blocked",
+      "acceptance": "Manifest references shown on the delivery notification with navigable links",
+      "verification_evidence": null,
+      "blocker_reason": "No delivery-manifest model, service or page exists in this repository. Dependency to be delivered by the delivery-manifest module update; nothing faked."
     }
   ]
 }

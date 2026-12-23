@@ -210,6 +210,37 @@
       "picking, packing, parcel barcodes, manifests, couriers, returns and analytics integrated read-only or not at all",
       "prisma format reformatted schema.prisma (large harmless diff)",
       "owner manual testing pending"
-    ]
+    ],
+    "completion": {
+      "date": "2026-12-23",
+      "status": "complete except the delivery-manifest dependency (module not present in this repository); committed locally, not pushed",
+      "integrations": {
+        "parcelsAndBarcodes": "fulfilment packages with parcel barcode, label, tracking code, weight and scan time shown read-only with links to /fulfillment/labels/[code]",
+        "packing": "fulfilment job status and parcels scanned count shown read-only; packing service unchanged",
+        "couriersAndTracking": "courier shipment (courier name, delivery status, handover time, tracking note, COD expected and collected) with link to /accounting/shipments/[id]",
+        "fullAndPartialDeliveries": "per-order coverage (NONE, PARTIAL, FULL) derived from ISSUED notes; delivered and outstanding quantities; legacy JSON notes mapped by SKU",
+        "returns": "sales returns for the order listed with requested and received quantities and links to /admin/sales/returns/[id]; returns do not change delivered quantity",
+        "invoices": "invoice reference and status with links; invoices still issue only at handover",
+        "reportsAndAnalytics": "buildSalesAnalytics returns deliveryOperations (notes by status, issued notes, orders fully and partially delivered) and the analytics page shows three KPIs",
+        "deliveryManifests": "BLOCKED: no delivery-manifest model, service or page exists in this repository. Not faked. Dependency to be provided by the manifest module update."
+      },
+      "darkTheme": "added dark token set and a light/dark toggle (cookie sn_theme, rendered on html by the root layout; no hydration mismatch)",
+      "verification": {
+        "tsc": "exit 0",
+        "vitestFull": "80 files / 599 tests passed (new file tests/integration/sales-delivery-note-links.test.ts: 5 tests)",
+        "nextBuild": "exit 0",
+        "schemaReview": "prisma migrate diff between e8259a1 and HEAD lists only delivery-note objects; the git line diff is formatting noise from prisma format",
+        "browserIsolated": "16/16 checks on isolated server port 3310 against supplynest_unified_test: sidebar navigation, + button, create/edit forms, sales-order picker auto-population, register search and filters, create flow, related links (4 resolve), back navigation, LTR and RTL, light and dark themes (persists), 390px responsive no overflow, console errors 0",
+        "authRateLimit": "login rate limit left in force; the isolated session was saved once and reused"
+      },
+      "workingPage": "http://127.0.0.1:3300/admin/sales/delivery-notes",
+      "limitations": [
+        "delivery manifests: dependency not present in repository",
+        "no warehouse table; single branch MAIN",
+        "no background auto-creation; pre-fill on request",
+        "customer-facing order status is not changed by notes; it is derived from fulfilment elsewhere",
+        "owner manual acceptance testing deferred until all modules are updated"
+      ]
+    }
   }
 }

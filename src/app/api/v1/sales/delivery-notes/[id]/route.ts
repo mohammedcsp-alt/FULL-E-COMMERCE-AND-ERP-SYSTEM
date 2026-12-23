@@ -3,6 +3,7 @@ import { apiRoute, ok, readJson, type RouteContext } from '@/lib/api';
 import { getCurrentUser, requirePermission } from '@/lib/session';
 import { PERMISSIONS } from '@/lib/rbac';
 import { getDeliveryNote, updateDeliveryNoteDraft } from '@/modules/sales/delivery-notes';
+import { loadRelatedOperations } from '@/modules/sales/delivery-note-links';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,8 @@ const updateSchema = z.object({
 export const GET = apiRoute<{ id: string }>(async (_req, ctx: RouteContext<{ id: string }>, requestId) => {
   const actor = requirePermission(await getCurrentUser(), PERMISSIONS.DELIVERY_NOTE_VIEW);
   const { id } = await ctx.params;
-  return ok(requestId, await getDeliveryNote(actor, id));
+  const note = await getDeliveryNote(actor, id);
+  return ok(requestId, { ...note, related: await loadRelatedOperations(actor, note.order.id) });
 });
 
 /** Edits a draft only. Issued and in-progress notes change through their workflow actions. */

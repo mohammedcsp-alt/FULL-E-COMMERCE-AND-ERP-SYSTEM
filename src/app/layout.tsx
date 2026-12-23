@@ -9,6 +9,8 @@ import { categoryTree } from '@/modules/catalog/public';
 import { cartLineCount } from '@/modules/commerce/cart';
 import { db } from '@/lib/db';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { cookies } from 'next/headers';
 import { LogoutButton } from '@/components/LogoutButton';
 import { DevBanner } from '@/components/DevBanner';
 import { HeaderSearch } from '@/components/storefront/HeaderSearch';
@@ -34,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const t = messagesFor(locale);
   const user = await getCurrentUser();
   const dir = dirOf(locale);
+  const theme = (await cookies()).get('sn_theme')?.value === 'dark' ? 'dark' : undefined;
   const L = (a: string, e: string) => localized(locale, a, e);
 
   const showAdmin = can(user, PERMISSIONS.ADMIN_ACCESS);
@@ -48,7 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const year = new Date().getFullYear();
 
   return (
-    <html lang={locale} dir={dir} data-locale={locale}>
+    <html lang={locale} dir={dir} data-locale={locale} data-theme={theme}>
       <body>
         <a className="skip-link" href="#main">
           {L('انتقل إلى المحتوى', 'Skip to content')}
@@ -70,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
               <div className="lang-switch">
                 <LanguageToggle current={locale} label={t.nav.language} />
+                <ThemeToggle labelLight={L('الوضع الفاتح', 'Light mode')} labelDark={L('الوضع الداكن', 'Dark mode')} />
               </div>
             </div>
           </div>

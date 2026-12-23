@@ -733,3 +733,22 @@ td.num, th.num { text-align: end; font-variant-numeric: tabular-nums; white-spac
 
 /* V3.4: live "needs action" counters on Sales navigation items (counts are real rows; see src/modules/sales/counters.ts). */
 .admin-nav-count { display: inline-block; min-inline-size: 1.5em; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px; background: var(--c-danger, #c62828); color: #fff; font-size: 0.72rem; font-weight: 700; text-align: center; line-height: 1.5em; }
+
+/* Dark theme (light is the default). Set on <html data-theme="dark"> by ThemeToggle; same tokens, so every component follows. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand-soft: #15324f;
+  --c-bg: #0e141c;
+  --c-surface: #161e28;
+  --c-text: #e6ebf2;
+  --c-muted: #a9b3c1;
+  --c-subtle: #8190a3;
+  --c-border: #2a3442;
+  --c-border-strong: #3b4759;
+  --c-danger-bg: #3a1714;
+  --c-ok-bg: #12301f;
+  --c-warn-bg: #3a2d0c;
+  --c-info-bg: #15283f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-lift: 0 6px 18px rgb(0 0 0 / 45%);
+}

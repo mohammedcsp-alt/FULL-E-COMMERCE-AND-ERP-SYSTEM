@@ -137,6 +137,9 @@ export default async function SalesAnalyticsPage({ searchParams }: { searchParam
             {kpi(L('الخصومات', 'Discounts'), <Money value={k.discounts} locale={locale} />)}
             {kpi(L('إشعارات الدائن', 'Credit notes'), <Money value={k.creditNotes} locale={locale} />)}
             {kpi(L('صافي المبيعات', 'Net sales'), <Money value={k.netSales} locale={locale} />)}
+            {data.deliveryOperations ? kpi(L('إشعارات التسليم الصادرة', 'Issued delivery notifications'), data.deliveryOperations.issuedNotes) : null}
+            {data.deliveryOperations ? kpi(L('طلبات مُسلَّمة كلياً', 'Orders fully delivered'), data.deliveryOperations.ordersFullyDelivered) : null}
+            {data.deliveryOperations ? kpi(L('طلبات تسليم جزئي', 'Orders partially delivered'), data.deliveryOperations.ordersPartiallyDelivered) : null}
             {kpi(L('عدد الطلبات', 'Orders'), k.orderCount)}
             {kpi(L('متوسط قيمة الطلب', 'Average order value'), <Money value={k.averageOrderValue} locale={locale} />)}
             {kpi(L('القطع المباعة', 'Units sold'), k.unitsSold)}

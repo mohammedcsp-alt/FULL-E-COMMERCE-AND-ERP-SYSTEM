@@ -35,3 +35,11 @@ Detailed task status: `MASTER_TASK_QUEUE.json`. Resume point: `EXECUTION_STATE.j
 - Verification: tsc 0; vitest 78 files / 579 tests; next build 0; browser smoke 10/10, 0 console errors; read-only DB integrity clean.
 - Working page: http://127.0.0.1:3300/admin/sales/orders
 - Limitations: below-cost restriction not enforceable (no cost data); shipping rates are placeholder seed data; email deferred; shipping-cost bearer policy not documented (customer pays, as in the storefront).
+
+## SO-IMPORT — Import Items for sales orders (2026-12-23)
+- Status: complete. Button "استيراد العناصر / Import Items" sits in the Products section of the draft editor.
+- Reuses `parseTable` (CSV and XLSX) from `src/modules/imports/table.ts`. New header aliases: PRODUCT_NAME, UNIT_PRICE, DISCOUNT, NOTE.
+- Routes: `POST /api/v1/sales/orders/imports/preview` (multipart; the upload guard allows `/imports/` paths only) and `GET /api/v1/sales/orders/imports/template` (XLSX).
+- Preview is read-only. Confirm fills the draft form; the draft save re-validates prices, discount limits and stock.
+- Verification: tsc 0; vitest 79 files / 587 tests; next build 0; browser import smoke OK, 0 console errors.
+- Working page: http://127.0.0.1:3300/admin/sales/orders

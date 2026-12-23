@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/client-api';
+import { SalesOrderImportDialog, type ImportedLine } from './SalesOrderImportDialog';
 
 export type DiscountDraft = { kind: 'PERCENT' | 'AMOUNT'; value: number } | null;
 export type DraftLine = { skuId: string; sku: string; title: string; qty: number; unitPrice: string | null; note: string | null; available: number | null; discount: DiscountDraft };
@@ -47,6 +48,7 @@ export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
   const [lines, setLines] = useState<DraftLine[]>(initial.lines);
   const [orderDiscount, setOrderDiscount] = useState<DiscountDraft>(initial.orderDiscount ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -170,6 +172,7 @@ export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
 
         <div className="qt-section-title">
           <strong>{L('المنتجات', 'Products')}</strong>
+          <button type="button" className="btn" disabled={!customerId || !salesChannel} onClick={() => setImportOpen(true)}>{L('استيراد العناصر', 'Import Items')}</button>
           <button type="button" className="btn" disabled={!customerId || !salesChannel} onClick={() => setPickerOpen(true)}>
             {L('إضافة عنصر', 'Add item')}
           </button>
@@ -237,6 +240,20 @@ export function SalesOrderDraftForm({ locale, customers, channels, initial }: {
         </div>
       </div>
 
+      {importOpen && (
+        <SalesOrderImportDialog
+          locale={locale}
+          customerId={customerId}
+          salesChannel={salesChannel}
+          existingSkuIds={lines.map((l) => l.skuId)}
+          onClose={() => setImportOpen(false)}
+          onConfirm={(imported: ImportedLine[]) => {
+            const fresh = imported.filter((i) => !lines.some((l) => l.skuId === i.skuId));
+            setLines((cur) => [...cur, ...fresh.map((i) => ({ skuId: i.skuId, sku: i.sku, title: i.title, qty: i.qty, unitPrice: i.unitPrice, note: i.note, available: i.available, discount: i.discount }))]);
+            setNotice(L(`تمت إضافة ${fresh.length} عنصر من الملف. راجع الإجماليات ثم احفظ المسودة.`, `${fresh.length} item(s) imported from the file. Review the totals, then save the draft.`));
+          }}
+        />
+      )}
       {pickerOpen && (
         <ProductPicker
           locale={locale}

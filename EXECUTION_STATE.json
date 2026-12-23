@@ -157,5 +157,27 @@
       "Permission checks are enforced server-side (requireManage and route requirePermission); no separate customer-actor negative test was added.",
       "Maker-checker decision screens and the issue click were not exercised in the browser (covered by integration tests)."
     ]
+  },
+  "salesOrderImportVerified": {
+    "date": "2026-12-23",
+    "scope": "Import Items in the sales-order draft editor: CSV and XLSX line import with preview; read-only server preview; confirmed rows fill the draft form and are saved only through the existing draft path",
+    "routes": [
+      "POST /api/v1/sales/orders/imports/preview (multipart; ORDER_EDIT_ADMIN)",
+      "GET /api/v1/sales/orders/imports/template (XLSX template: SKU, PRODUCT_NAME, QTY, UNIT_PRICE, DISCOUNT, NOTE)"
+    ],
+    "reuse": "src/modules/imports/table.ts (parseTable, canonicalHeader, missingColumns) for CSV and XLSX; lookup endpoint for manual product resolution; applyDiscount/needsApproval for discount rules",
+    "rules": "SKU first; exact unique product name as fallback; ambiguous and unmatched rows block confirm; file unit price below tier becomes a line discount, above tier is refused; discounts above 10% are flagged; duplicates within file and against existing lines are flagged; insufficient stock is a warning; no product creation, no master price change, no reservation on import",
+    "typecheck": "tsc --noEmit exit 0",
+    "vitest_new": "tests/integration/sales-order-import.test.ts 7 passed (matching, ambiguity, price override, over-limit, duplicates, stock, validation, permission, no-write preview, confirm through draft path, template)",
+    "vitest_full": "79 files, 587 tests passed",
+    "build": "next build exit 0 (storage/build-sales-order-import.log)",
+    "browser": "storage/so-import-smoke.mjs 5/5 steps OK, 0 console errors; preview screenshot storage/so-import-preview.png",
+    "limitations": [
+      "Confirmed rows are added to the form; the draft must still be saved (by design, nothing is written by import).",
+      "Changing quantity on a row with a unit-price override rescales the derived discount in the browser; the server re-validates on save.",
+      "Discounts above the limit are flagged and cannot be imported; the override is requested after the draft is saved.",
+      "Preview statuses for quantity edits are recomputed in the browser; server validation on save is authoritative.",
+      "Import does not write an audit row (preview is read-only); the draft save writes sales_order.create / update audit entries."
+    ]
   }
 }

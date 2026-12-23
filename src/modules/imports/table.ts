@@ -15,6 +15,8 @@ export const PRODUCT_COLUMNS = [
 export const PRODUCT_OPTIONAL_COLUMNS = ['WEIGHT_G', 'LENGTH_MM', 'WIDTH_MM', 'HEIGHT_MM', 'TAGS'] as const;
 export const PRICE_COLUMNS = ['SKU', 'PRICE_LEVEL', 'PRICE'] as const;
 export const CUSTOMER_ORDER_COLUMNS = ['SKU', 'QTY'] as const;
+/** Sales-order line import (optional columns: UNIT_PRICE, DISCOUNT, NOTE; PRODUCT_NAME is an alternative to SKU). */
+export const SALES_ORDER_LINE_COLUMNS = ['QTY'] as const;
 
 const ALIASES: Record<string, string> = {
   sku: 'SKU', 'sku code': 'SKU', 'رمز': 'SKU', 'رمز الصنف': 'SKU', 'رمز sku': 'SKU',
@@ -34,12 +36,16 @@ const ALIASES: Record<string, string> = {
   width_mm: 'WIDTH_MM', width: 'WIDTH_MM', 'العرض': 'WIDTH_MM',
   height_mm: 'HEIGHT_MM', height: 'HEIGHT_MM', 'الارتفاع': 'HEIGHT_MM',
   tags: 'TAGS', 'الوسوم': 'TAGS',
+  'product name': 'PRODUCT_NAME', product: 'PRODUCT_NAME', 'اسم المنتج': 'PRODUCT_NAME', 'المنتج': 'PRODUCT_NAME',
+  'unit price': 'UNIT_PRICE', unit_price: 'UNIT_PRICE', 'سعر الوحدة': 'UNIT_PRICE',
+  discount: 'DISCOUNT', 'الخصم': 'DISCOUNT',
+  note: 'NOTE', notes: 'NOTE', 'ملاحظة': 'NOTE', 'ملاحظات': 'NOTE',
 };
 
 export function canonicalHeader(raw: string): string {
   const cleaned = raw.replace(/^﻿/, '').trim();
   const upper = cleaned.toUpperCase();
-  if (['SKU', 'NAME_EN', 'NAME_AR', 'MODEL', 'BRAND', 'QUALITY', 'CATEGORY', 'PHYSICAL_STOCK', 'EXTRACTED_AT', 'PRICE_LEVEL', 'PRICE', 'QTY', 'WEIGHT_G', 'LENGTH_MM', 'WIDTH_MM', 'HEIGHT_MM', 'TAGS'].includes(upper)) {
+  if (['SKU', 'NAME_EN', 'NAME_AR', 'MODEL', 'BRAND', 'QUALITY', 'CATEGORY', 'PHYSICAL_STOCK', 'EXTRACTED_AT', 'PRICE_LEVEL', 'PRICE', 'QTY', 'WEIGHT_G', 'LENGTH_MM', 'WIDTH_MM', 'HEIGHT_MM', 'TAGS', 'PRODUCT_NAME', 'UNIT_PRICE', 'DISCOUNT', 'NOTE'].includes(upper)) {
     return upper;
   }
   return ALIASES[cleaned.toLowerCase()] ?? ALIASES[cleaned] ?? cleaned.toUpperCase();

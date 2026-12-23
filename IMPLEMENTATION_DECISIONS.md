@@ -69,3 +69,10 @@ Decisions are numbered and not revisited without a new entry.
 - Below-cost restriction: not enforced. The data model has no cost price, and the analytics definitions already record gross profit as null. Enforcing it needs a cost source (owner decision).
 - Handover invoices: `issueInvoiceRevision` receives net, prorated line totals. Optional fields on the handover line type keep older callers and their totals unchanged.
 - Permissions: create, update, discount request and cancellation use `ORDER_EDIT_ADMIN`; approval decisions use `APPROVAL_DECIDE`; the maker cannot decide their own request.
+
+## D-11 — Import Items for sales-order lines (SO-IMPORT)
+- Import is read-only. The server parses and validates the file and returns a preview. Confirm only fills the draft form, and the existing draft save (`createSalesOrderDraft` / `updateSalesOrderDraft`) is the single write path. This keeps the no-reservation and no-product-creation rules without a second write path.
+- Matching: SKU first (exact, then case-insensitive). PRODUCT_NAME is used only when no SKU is given, and only when exactly one published, active product matches exactly. Ambiguous or unmatched rows block confirm until the user picks a product through the existing lookup.
+- Price rules: the customer's tier price is authoritative. A lower file unit price becomes a line discount (AMOUNT, per-unit × qty) so the discount limit and override approval apply. A higher price is refused. Master prices are never changed.
+- Upload guard: multipart is accepted only on allow-listed path segments (`/imports/`), so the import routes live under `/imports/`. The guard was not loosened.
+- Route rename note: the first routes were created under `/import/`, which the upload guard rejects. They were moved to `/imports/` and stale generated types were removed.

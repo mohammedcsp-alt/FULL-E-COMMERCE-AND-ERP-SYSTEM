@@ -263,6 +263,18 @@
       "acceptance": "Shipping from the checkout rate service with pending-configuration state and snapshot; line and order discounts with DISCOUNT_OVERRIDE approval for sales orders; issue re-checks prices, discounts and shipping; handover invoices use discounted, prorated amounts; storefront orders appear once with one reservation set",
       "verification_evidence": "tsc exit 0; full vitest 78 files / 579 tests passed incl. tests/integration/sales-orders-pricing.test.ts (7 tests); next build exit 0; browser smoke 10/10 OK; migration 20261223220000_sales_order_pricing applied; read-only DB integrity check clean",
       "blocker_reason": null
+    },
+    {
+      "id": "SO-IMPORT",
+      "title": "Sales Orders: Import Items (CSV/XLSX lines with preview, matching, validation, template)",
+      "dependencies": [
+        "SO-PRICING"
+      ],
+      "priority": 0,
+      "status": "done",
+      "acceptance": "Template download; SKU then exact unique name matching; ambiguous/unmatched/duplicate/over-limit/invalid rows block confirm; stock warning; no product creation, no master price change, no reservation on import; confirm fills draft and totals recalculate; EN/AR RTL/LTR",
+      "verification_evidence": "tsc exit 0; full vitest 79 files / 587 tests passed incl. tests/integration/sales-order-import.test.ts (7 tests); next build exit 0; browser storage/so-import-smoke.mjs OK, 0 console errors",
+      "blocker_reason": null
     }
   ]
 }

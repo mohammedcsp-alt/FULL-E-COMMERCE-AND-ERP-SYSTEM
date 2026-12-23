@@ -63,7 +63,7 @@ export type DraftInput = {
   lines: DraftLineInput[];
 };
 
-async function customerForOrder(tx: Tx, customerId: string) {
+export async function customerForOrder(tx: Tx, customerId: string) {
   const user = await tx.user.findUnique({
     where: { id: customerId },
     include: { customerProfile: { include: { priceLevel: true } } },
